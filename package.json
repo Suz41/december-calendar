@@ -1,0 +1,13 @@
+{
+  "name": "december-calendar",
+  "version": "1.0.0",
+  "description": "AMOLED mobile calendar and task PWA with REST API, OpenAPI 3.1 (ChatGPT Actions), and MCP HTTP server.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
