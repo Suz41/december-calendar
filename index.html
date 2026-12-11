@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Calendar">
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
     <title>December Calendar</title>
     <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -310,6 +310,11 @@
         ];
 
         const LOCAL_STORAGE_KEY = 'december_calendar_local_v1';
+        const REMOTE_API_BASE = 'https://bfjnyohymxsbxcgfgziy.supabase.co/functions/v1/calendar-api';
+        const isLocalServer = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+            || window.location.hostname.endsWith('.trycloudflare.com');
+        const API_BASE = isLocalServer ? '' : REMOTE_API_BASE;
+        const apiUrl = (path) => `${API_BASE}${path}`;
 
         // State
         let activeTab = 'calendar';
@@ -379,7 +384,7 @@
 
         async function fetchServerState() {
             try {
-                const res = await fetch('/api/state', { cache: 'no-store' });
+                const res = await fetch(apiUrl('/api/state'), { cache: 'no-store' });
                 if (!res.ok) throw new Error('API unavailable');
                 const data = await res.json();
                 backendAvailable = true;
@@ -391,9 +396,9 @@
         }
 
         function connectLiveStream() {
-            if (!('EventSource' in window)) return;
+            if (API_BASE || !('EventSource' in window)) return;
             try {
-                const es = new EventSource('/api/stream');
+                const es = new EventSource(apiUrl('/api/stream'));
                 es.addEventListener('update', (evt) => {
                     try {
                         const data = JSON.parse(evt.data);
@@ -592,7 +597,7 @@
         async function createEventItem(dateId, title, time) {
             if (backendAvailable) {
                 try {
-                    const res = await fetch('/api/events', {
+                    const res = await fetch(apiUrl('/api/events'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ dateId, title, time }),
@@ -613,7 +618,7 @@
         async function deleteEventItem(dateId, id) {
             if (backendAvailable) {
                 try {
-                    const res = await fetch(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    const res = await fetch(apiUrl(`/api/events/${encodeURIComponent(id)}`), { method: 'DELETE' });
                     if (res.ok) {
                         await fetchServerState();
                         return;
@@ -629,7 +634,7 @@
         async function createTaskItem(title) {
             if (backendAvailable) {
                 try {
-                    const res = await fetch('/api/tasks', {
+                    const res = await fetch(apiUrl('/api/tasks'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ title }),
@@ -648,7 +653,7 @@
         async function toggleTaskItem(task) {
             if (backendAvailable) {
                 try {
-                    const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
+                    const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(task.id)}`), {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ completed: !task.completed }),
@@ -667,7 +672,7 @@
         async function deleteTaskItem(id) {
             if (backendAvailable) {
                 try {
-                    const res = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(id)}`), { method: 'DELETE' });
                     if (res.ok) {
                         await fetchServerState();
                         return;
@@ -756,9 +761,9 @@
 
         // Populate ChatGPT connection URLs
         function populateConnectUrls() {
-            const origin = window.location.origin;
-            document.getElementById('mcp-url-box').textContent = `${origin}/mcp`;
-            document.getElementById('openapi-url-box').textContent = `${origin}/openapi.json`;
+            const base = API_BASE || window.location.origin;
+            document.getElementById('mcp-url-box').textContent = `${base}/mcp`;
+            document.getElementById('openapi-url-box').textContent = `${base}/openapi.json`;
         }
 
         document.querySelectorAll('.copy-btn').forEach((btn) => {
@@ -842,7 +847,7 @@
 
         // Register PWA service worker for standalone/fullscreen installation
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').catch(() => {});
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
         }
 
         // Initialize UI & sync with backend
@@ -852,7 +857,10 @@
         renderTasks();
         fetchServerState();
         connectLiveStream();
-        setInterval(fetchServerState, 15000);
+        setInterval(fetchServerState, API_BASE ? 4000 : 15000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) fetchServerState();
+        });
     </script>
 </body>
 </html>
