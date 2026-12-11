@@ -71,8 +71,8 @@ let store = loadStore();
 function broadcastUpdate(reason) {
     const payload = `event: update\ndata: ${JSON.stringify({
         reason,
-        events: store.events,
-        tasks: store.tasks,
+        events: store.events.map(mapEventOut),
+        tasks: store.tasks.map(mapTaskOut),
         timestamp: new Date().toISOString(),
     })}\n\n`;
     for (const res of sseClients) {
@@ -145,31 +145,80 @@ function normalizeDateInput(input) {
     return { dateId: raw, isoDate: raw };
 }
 
-const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
+const LEGACY_TO_CATEGORY = {
+    blue: 'work',
+    green: 'personal',
+    yellow: 'important',
+    red: 'urgent',
+    purple: 'other',
+    work: 'work',
+    personal: 'personal',
+    important: 'important',
+    urgent: 'urgent',
+    other: 'other',
+};
 
-function inferEventColor(title, notes = '') {
+const CATEGORY_TO_LEGACY = {
+    work: 'blue',
+    personal: 'green',
+    important: 'yellow',
+    urgent: 'red',
+    other: 'purple',
+};
+
+function inferEventCategory(title, notes = '') {
     const text = `${title || ''} ${notes || ''}`.toLowerCase();
-    if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
-        return 'red';
+    if (/\b(urgent|asap|deadline|due|exam|midterm|final|quiz|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
+        return 'urgent';
     }
-    if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
-        return 'green';
+    if (/\b(important|interview|presentation|demo|pitch|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|plan|planning|journal)\b/.test(text)) {
+        return 'important';
     }
-    if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
-        return 'purple';
+    if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market|lunch|breakfast|brunch|coffee|dinner|family)\b/.test(text)) {
+        return 'personal';
     }
-    if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
-        return 'yellow';
+    if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
+        return 'other';
     }
-    return 'blue';
+    return 'work';
 }
 
-function normalizeEventColor(color, title = '', notes = '') {
-    const c = String(color || '').trim().toLowerCase();
-    if (!c || c === 'auto') {
-        return inferEventColor(title, notes);
+function normalizeEventCategory(categoryOrColor, title = '', notes = '') {
+    const raw = String(categoryOrColor || '').trim().toLowerCase();
+    if (!raw || raw === 'auto') {
+        return inferEventCategory(title, notes);
     }
-    return VALID_EVENT_COLORS.has(c) ? c : inferEventColor(title, notes);
+    return LEGACY_TO_CATEGORY[raw] || inferEventCategory(title, notes);
+}
+
+function normalizeEventStatus(status) {
+    return String(status || '').trim().toLowerCase() === 'cancelled' ? 'cancelled' : 'active';
+}
+
+function normalizeTaskStatus(status, completed) {
+    const s = String(status || '').trim().toLowerCase();
+    if (s === 'cancelled') return 'cancelled';
+    if (s === 'completed' || completed) return 'completed';
+    return 'pending';
+}
+
+function mapEventOut(ev) {
+    const category = normalizeEventCategory(ev.category || ev.color, ev.title, ev.notes || '');
+    return {
+        ...ev,
+        category,
+        color: CATEGORY_TO_LEGACY[category] || 'blue',
+        status: normalizeEventStatus(ev.status),
+    };
+}
+
+function mapTaskOut(task) {
+    const status = normalizeTaskStatus(task.status, Boolean(task.completed));
+    return {
+        ...task,
+        completed: status === 'completed',
+        status,
+    };
 }
 
 /**
@@ -177,7 +226,7 @@ function normalizeEventColor(color, title = '', notes = '') {
  */
 const calendarService = {
     listEvents(filter = {}) {
-        let items = [...store.events];
+        let items = store.events.map(mapEventOut);
         if (filter.date || filter.dateId) {
             const norm = normalizeDateInput(filter.date || filter.dateId);
             if (norm) {
@@ -187,7 +236,7 @@ const calendarService = {
         return { events: items };
     },
 
-    scheduleEvent({ date, dateId, title, time = '', notes = '', color = 'auto' }) {
+    scheduleEvent({ date, dateId, title, time = '', notes = '', color = 'auto', category = undefined, status = 'active' }) {
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) {
             throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
@@ -197,6 +246,7 @@ const calendarService = {
             throw Object.assign(new Error('Valid date is required (e.g. "2026-12-15" or "dec-15")'), { statusCode: 400 });
         }
         const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
+        const resolvedCategory = normalizeEventCategory(category !== undefined ? category : color, cleanTitle, cleanNotes);
         const event = {
             id: `ev_${crypto.randomUUID().slice(0, 8)}`,
             dateId: norm.dateId,
@@ -204,13 +254,15 @@ const calendarService = {
             title: cleanTitle,
             time: typeof time === 'string' ? time.trim() : '',
             notes: cleanNotes,
-            color: normalizeEventColor(color, cleanTitle, cleanNotes),
+            category: resolvedCategory,
+            color: CATEGORY_TO_LEGACY[resolvedCategory] || 'blue',
+            status: normalizeEventStatus(status),
             createdAt: new Date().toISOString(),
         };
         store.events.push(event);
         saveStore(store);
         broadcastUpdate('event_created');
-        return { event };
+        return { event: mapEventOut(event) };
     },
 
     updateEvent(id, patch = {}) {
@@ -232,12 +284,23 @@ const calendarService = {
         }
         if (typeof patch.time === 'string') next.time = patch.time.trim();
         if (typeof patch.notes === 'string') next.notes = patch.notes.trim();
-        if (patch.color !== undefined) next.color = normalizeEventColor(patch.color, next.title, next.notes);
+        if (patch.category !== undefined || patch.color !== undefined) {
+            const resolvedCategory = normalizeEventCategory(
+                patch.category !== undefined ? patch.category : patch.color,
+                next.title,
+                next.notes,
+            );
+            next.category = resolvedCategory;
+            next.color = CATEGORY_TO_LEGACY[resolvedCategory] || 'blue';
+        }
+        if (patch.status !== undefined) {
+            next.status = normalizeEventStatus(patch.status);
+        }
         next.updatedAt = new Date().toISOString();
         store.events[idx] = next;
         saveStore(store);
         broadcastUpdate('event_updated');
-        return { event: next };
+        return { event: mapEventOut(next) };
     },
 
     deleteEvent(id) {
@@ -248,11 +311,11 @@ const calendarService = {
         const [removed] = store.events.splice(idx, 1);
         saveStore(store);
         broadcastUpdate('event_deleted');
-        return { deleted: true, id, event: removed };
+        return { deleted: true, id, event: mapEventOut(removed) };
     },
 
     listTasks(filter = {}) {
-        let items = [...store.tasks];
+        let items = store.tasks.map(mapTaskOut);
         if (filter.completed !== undefined && filter.completed !== null && filter.completed !== '') {
             const want = filter.completed === true || filter.completed === 'true';
             items = items.filter((t) => Boolean(t.completed) === want);
@@ -266,7 +329,7 @@ const calendarService = {
         return { tasks: items };
     },
 
-    createTask({ title, dueDate = '', dateId = '', priority = 'medium', notes = '' }) {
+    createTask({ title, dueDate = '', dateId = '', priority = 'medium', notes = '', status = 'pending' }) {
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) {
             throw Object.assign(new Error('Task title is required'), { statusCode: 400 });
@@ -276,6 +339,7 @@ const calendarService = {
         const cleanPriority = allowedPriorities.has(String(priority).toLowerCase())
             ? String(priority).toLowerCase()
             : 'medium';
+        const cleanStatus = normalizeTaskStatus(status, false);
 
         const task = {
             id: `tsk_${crypto.randomUUID().slice(0, 8)}`,
@@ -284,13 +348,14 @@ const calendarService = {
             dueDate: norm ? norm.isoDate : '',
             priority: cleanPriority,
             notes: typeof notes === 'string' ? notes.trim() : '',
-            completed: false,
+            completed: cleanStatus === 'completed',
+            status: cleanStatus,
             createdAt: new Date().toISOString(),
         };
         store.tasks.push(task);
         saveStore(store);
         broadcastUpdate('task_created');
-        return { task };
+        return { task: mapTaskOut(task) };
     },
 
     updateTask(id, patch = {}) {
@@ -303,10 +368,16 @@ const calendarService = {
         if (typeof patch.title === 'string' && patch.title.trim()) {
             next.title = patch.title.trim();
         }
-        if (typeof patch.completed === 'boolean') {
+        if (patch.status !== undefined) {
+            const cleanStatus = normalizeTaskStatus(patch.status, false);
+            next.status = cleanStatus;
+            next.completed = cleanStatus === 'completed';
+        } else if (typeof patch.completed === 'boolean') {
             next.completed = patch.completed;
+            next.status = patch.completed ? 'completed' : 'pending';
         } else if (patch.toggle === true) {
             next.completed = !current.completed;
+            next.status = next.completed ? 'completed' : 'pending';
         }
         if (patch.dueDate !== undefined || patch.dateId !== undefined) {
             const raw = patch.dueDate || patch.dateId;
@@ -329,7 +400,7 @@ const calendarService = {
         store.tasks[idx] = next;
         saveStore(store);
         broadcastUpdate('task_updated');
-        return { task: next };
+        return { task: mapTaskOut(next) };
     },
 
     deleteTask(id) {
@@ -340,7 +411,7 @@ const calendarService = {
         const [removed] = store.tasks.splice(idx, 1);
         saveStore(store);
         broadcastUpdate('task_deleted');
-        return { deleted: true, id, task: removed };
+        return { deleted: true, id, task: mapTaskOut(removed) };
     },
 };
 
@@ -368,8 +439,10 @@ const MCP_TOOLS = [
             properties: {
                 date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
                 title: { type: 'string', description: 'Event title shown on the calendar.' },
-                time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
-                color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to blue).' },
+                time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM" or "7:30 PM - 8:30 PM".' },
+                category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'], description: 'Event category (defaults to auto based on title/notes).' },
+                color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Legacy color alias for category.' },
+                status: { type: 'string', enum: ['active', 'cancelled'], description: 'Schedule status.' },
                 notes: { type: 'string', description: 'Optional notes.' },
             },
             additionalProperties: false,
@@ -386,7 +459,9 @@ const MCP_TOOLS = [
                 date: { type: 'string', description: 'New date.' },
                 title: { type: 'string', description: 'New title.' },
                 time: { type: 'string', description: 'New time.' },
-                color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
+                category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'], description: 'New category.' },
+                color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Legacy color alias.' },
+                status: { type: 'string', enum: ['active', 'cancelled'], description: 'Set to cancelled or active.' },
                 notes: { type: 'string', description: 'New notes.' },
             },
             additionalProperties: false,
@@ -426,6 +501,7 @@ const MCP_TOOLS = [
                 title: { type: 'string', description: 'Task title.' },
                 dueDate: { type: 'string', description: 'Optional due date, e.g. "2026-12-12" or "dec-12".' },
                 priority: { type: 'string', enum: ['low', 'medium', 'high'], description: 'Task priority.' },
+                status: { type: 'string', enum: ['pending', 'completed', 'cancelled'], description: 'Task status (defaults to pending).' },
                 notes: { type: 'string', description: 'Optional task notes.' },
             },
             additionalProperties: false,
@@ -433,13 +509,14 @@ const MCP_TOOLS = [
     },
     {
         name: 'toggle_task',
-        description: 'Mark a task completed or incomplete (or toggle its state).',
+        description: 'Mark a task completed, pending, or cancelled (or toggle completion).',
         inputSchema: {
             type: 'object',
             required: ['id'],
             properties: {
                 id: { type: 'string', description: 'Task ID (from list_tasks).' },
                 completed: { type: 'boolean', description: 'Explicit completion status; omit to toggle.' },
+                status: { type: 'string', enum: ['pending', 'completed', 'cancelled'], description: 'Optional explicit task status.' },
             },
             additionalProperties: false,
         },
@@ -475,7 +552,8 @@ function executeMcpTool(name, args = {}) {
         case 'toggle_task':
             return calendarService.updateTask(args.id, {
                 completed: typeof args.completed === 'boolean' ? args.completed : undefined,
-                toggle: typeof args.completed !== 'boolean',
+                status: typeof args.status === 'string' ? args.status : undefined,
+                toggle: typeof args.completed !== 'boolean' && typeof args.status !== 'string',
             });
         case 'delete_task':
             return calendarService.deleteTask(args.id);
@@ -534,7 +612,9 @@ function buildOpenApiSpec(req) {
                                         date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                                         title: { type: 'string', description: 'Event title' },
                                         time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
-                                        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
+                                        category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'], description: 'Event category' },
+                                        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Legacy color alias' },
+                                        status: { type: 'string', enum: ['active', 'cancelled'] },
                                         notes: { type: 'string', description: 'Optional notes' },
                                     },
                                 },
@@ -559,7 +639,9 @@ function buildOpenApiSpec(req) {
                                         date: { type: 'string' },
                                         title: { type: 'string' },
                                         time: { type: 'string' },
-                                        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'] },
+                                        category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'] },
+                                        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'] },
+                                        status: { type: 'string', enum: ['active', 'cancelled'] },
                                         notes: { type: 'string' },
                                     },
                                 },
@@ -599,6 +681,7 @@ function buildOpenApiSpec(req) {
                                         title: { type: 'string' },
                                         dueDate: { type: 'string', description: 'Optional due date e.g. 2026-12-12 or dec-12' },
                                         priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+                                        status: { type: 'string', enum: ['pending', 'completed', 'cancelled'] },
                                         notes: { type: 'string' },
                                     },
                                 },
@@ -622,6 +705,7 @@ function buildOpenApiSpec(req) {
                                     properties: {
                                         title: { type: 'string' },
                                         completed: { type: 'boolean' },
+                                        status: { type: 'string', enum: ['pending', 'completed', 'cancelled'] },
                                         dueDate: { type: 'string' },
                                         priority: { type: 'string', enum: ['low', 'medium', 'high'] },
                                         notes: { type: 'string' },
@@ -858,8 +942,8 @@ async function handleApiRequest(req, res, url) {
         });
         res.write(`event: update\ndata: ${JSON.stringify({
             reason: 'connected',
-            events: store.events,
-            tasks: store.tasks,
+            events: store.events.map(mapEventOut),
+            tasks: store.tasks.map(mapTaskOut),
             timestamp: new Date().toISOString(),
         })}\n\n`);
         sseClients.add(res);
@@ -868,7 +952,10 @@ async function handleApiRequest(req, res, url) {
     }
 
     if (pathname === '/api/state' && req.method === 'GET') {
-        return sendJson(res, 200, { events: store.events, tasks: store.tasks });
+        return sendJson(res, 200, {
+            events: store.events.map(mapEventOut),
+            tasks: store.tasks.map(mapTaskOut),
+        });
     }
 
     if (pathname === '/api/events') {

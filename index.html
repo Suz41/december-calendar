@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#080B12">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,9 +26,13 @@
                         sans: ['Roboto', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
                     },
                     colors: {
-                        amoled: '#000000',
-                        headerText: '#F2F2F2',
-                        accentBlue: '#4773FA',
+                        appBg: 'var(--bg-app)',
+                        surface: 'var(--bg-surface)',
+                        elevated: 'var(--bg-elevated)',
+                        primaryText: 'var(--text-primary)',
+                        secondaryText: 'var(--text-secondary)',
+                        mutedText: 'var(--text-muted)',
+                        accentBlue: 'var(--accent-primary)',
                     },
                     backdropBlur: {
                         xs: '2px',
@@ -38,12 +42,60 @@
         }
     </script>
     <style>
+        :root,
+        html.dark {
+            --bg-app: #080B12;
+            --bg-surface: #111827;
+            --bg-elevated: #1B2535;
+            --text-primary: #F1F5F9;
+            --text-secondary: #94A3B8;
+            --text-muted: #64748B;
+            --accent-primary: #60A5FA;
+            --border-subtle: rgba(148, 163, 184, 0.14);
+
+            /* Task status tokens */
+            --task-pending: #60A5FA;
+            --task-completed: #34D399;
+            --task-overdue: #FB7185;
+            --task-cancelled: #64748B;
+
+            /* Schedule status tokens */
+            --schedule-upcoming: #818CF8;
+            --schedule-active: #22D3EE;
+            --schedule-past: #64748B;
+            --schedule-cancelled: #475569;
+
+            /* Event category tokens */
+            --cat-work: #60A5FA;
+            --cat-personal: #34D399;
+            --cat-important: #FBBF24;
+            --cat-urgent: #FB7185;
+            --cat-other: #A78BFA;
+        }
+
+        html.light {
+            --bg-app: #F8FAFC;
+            --bg-surface: #FFFFFF;
+            --bg-elevated: #E2E8F0;
+            --text-primary: #0F172A;
+            --text-secondary: #475569;
+            --text-muted: #64748B;
+            --accent-primary: #2563EB;
+            --border-subtle: rgba(15, 23, 42, 0.12);
+        }
+
         html, body {
-            background-color: #000000;
+            background-color: var(--bg-app);
+            color: var(--text-primary);
             overscroll-behavior: none;
             -webkit-tap-highlight-color: transparent;
             height: 100%;
         }
+
+        .app-border {
+            border-color: var(--border-subtle);
+        }
+
         :fullscreen #app-shell,
         :-webkit-full-screen #app-shell {
             max-width: none !important;
@@ -54,109 +106,196 @@
         }
     </style>
 </head>
-<body class="bg-[#000000] md:bg-[#080808] text-white min-h-[100dvh] flex items-center justify-center font-sans antialiased select-none">
+<body class="bg-appBg text-primaryText min-h-[100dvh] flex items-center justify-center font-sans antialiased select-none transition-colors duration-150">
 
-    <!-- Mobile App Frame (Full screen on mobile & fullscreen mode; framed on desktop) -->
-    <div id="app-shell" class="relative w-full h-[100dvh] md:max-w-[412px] md:h-[844px] md:max-h-[95dvh] md:rounded-[32px] md:border md:border-white/10 md:shadow-2xl bg-amoled flex flex-col overflow-hidden">
+    <!-- Mobile App Frame -->
+    <div id="app-shell" class="relative w-full h-[100dvh] md:max-w-[412px] md:h-[844px] md:max-h-[95dvh] md:rounded-[32px] md:border app-border md:shadow-2xl bg-appBg flex flex-col overflow-hidden transition-colors duration-150">
 
         <!-- Top Header Bar -->
-        <header class="shrink-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 bg-amoled z-10">
-            <button id="month-selector-btn" class="flex items-center gap-1.5 text-left focus:outline-none group">
-                <h1 id="current-month-title" class="text-[19px] font-semibold tracking-normal text-headerText group-active:opacity-70 transition-opacity">
+        <header class="shrink-0 flex items-center justify-between px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-2 bg-appBg z-10 border-b app-border">
+            <button id="month-selector-btn" class="flex items-center gap-2 text-left focus:outline-none group">
+                <h1 id="current-month-title" class="text-[19px] font-semibold tracking-normal text-primaryText group-active:opacity-70 transition-opacity">
                     December
                 </h1>
+                <span id="header-status-pill" class="hidden text-[10.5px] font-medium px-2 py-0.5 rounded-full"></span>
             </button>
 
             <!-- Top Right Action Icons -->
-            <div class="flex items-center gap-5">
+            <div class="flex items-center gap-3">
+                <!-- Legend Toggle -->
+                <button id="legend-toggle-btn" aria-label="Toggle Color Legend" title="Color Legend" class="p-1.5 rounded-full hover:bg-elevated active:opacity-75 transition-colors text-secondaryText">
+                    <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                </button>
+
+                <!-- Theme Toggle -->
+                <button id="theme-toggle-btn" aria-label="Toggle Light/Dark Theme" title="Toggle Theme" class="p-1.5 rounded-full hover:bg-elevated active:opacity-75 transition-colors text-secondaryText">
+                    <svg id="theme-icon-sun" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
+                    </svg>
+                    <svg id="theme-icon-moon" class="w-[18px] h-[18px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+
                 <!-- Fullscreen Toggle Icon -->
-                <button id="fullscreen-btn" aria-label="Toggle Full Screen" title="Full Screen" class="p-1 rounded-full hover:bg-white/10 active:bg-white/20 transition-colors text-[#D8D8D8]">
-                    <svg id="fullscreen-icon-enter" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <button id="fullscreen-btn" aria-label="Toggle Full Screen" title="Full Screen" class="p-1.5 rounded-full hover:bg-elevated active:opacity-75 transition-colors text-secondaryText">
+                    <svg id="fullscreen-icon-enter" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
                     </svg>
-                    <svg id="fullscreen-icon-exit" class="w-[19px] h-[19px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <svg id="fullscreen-icon-exit" class="w-[18px] h-[18px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
                     </svg>
                 </button>
 
-                <!-- Grid / View Switcher Icon (3x2 rounded square grid matching original) -->
-                <button id="view-toggle-btn" aria-label="Switch Calendar View" class="p-1 rounded-full hover:bg-white/10 active:bg-white/20 transition-colors text-[#F2F2F2]">
-                    <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="4.5" ry="4.5"></rect>
-                        <line x1="3" y1="12" x2="21" y2="12"></line>
-                        <line x1="9" y1="3" x2="9" y2="21"></line>
-                        <line x1="15" y1="3" x2="15" y2="21"></line>
-                    </svg>
-                </button>
-
-                <!-- Three Dots Vertical Menu Icon -->
-                <button id="more-options-btn" aria-label="More Options" class="p-1 rounded-full hover:bg-white/10 active:bg-white/20 transition-colors text-[#F2F2F2]">
-                    <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor">
-                        <circle cx="12" cy="5.5" r="1.5"></circle>
-                        <circle cx="12" cy="12" r="1.5"></circle>
-                        <circle cx="12" cy="18.5" r="1.5"></circle>
+                <!-- Jump to Today / Reset View -->
+                <button id="more-options-btn" aria-label="Jump to Today" title="Jump to Today" class="p-1.5 rounded-full hover:bg-elevated active:opacity-75 transition-colors text-primaryText">
+                    <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="17" rx="3.5"></rect>
+                        <line x1="3" y1="9.5" x2="21" y2="9.5"></line>
+                        <circle cx="12" cy="15" r="1.5" fill="currentColor"></circle>
                     </svg>
                 </button>
             </div>
         </header>
 
-        <!-- Calendar View -->
+        <!-- Collapsible Color Legend Drawer -->
+        <div id="legend-drawer" class="hidden shrink-0 bg-surface border-b app-border px-3.5 py-2.5 text-[10.5px] space-y-2 z-10">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="font-semibold text-secondaryText uppercase tracking-wider text-[9.5px]">Tasks:</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2.5 h-2.5 rounded-[2px] border border-[#60A5FA] bg-[#60A5FA]/15"></span>Pending</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2.5 h-2.5 rounded-[2px] bg-[#34D399]"></span>Completed</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2.5 h-2.5 rounded-[2px] bg-[#FB7185]"></span>Overdue</span>
+                <span class="inline-flex items-center gap-1 text-secondaryText"><span class="w-2.5 h-2.5 rounded-[2px] bg-[#64748B]"></span>Cancelled</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="font-semibold text-secondaryText uppercase tracking-wider text-[9.5px]">Schedules:</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#818CF8]"></span>Upcoming</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#22D3EE]"></span>Now</span>
+                <span class="inline-flex items-center gap-1 text-secondaryText"><span class="w-2 h-2 rounded-full bg-[#64748B]"></span>Past</span>
+                <span class="inline-flex items-center gap-1 text-mutedText"><span class="w-2 h-2 rounded-full bg-[#475569]"></span>Cancelled</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="font-semibold text-secondaryText uppercase tracking-wider text-[9.5px]">Categories:</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#60A5FA]"></span>Work</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#34D399]"></span>Personal</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#FBBF24]"></span>Important</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#FB7185]"></span>Urgent</span>
+                <span class="inline-flex items-center gap-1 text-primaryText"><span class="w-2 h-2 rounded-full bg-[#A78BFA]"></span>Other</span>
+            </div>
+        </div>
+
+        <!-- 1. Monthly Calendar Grid View -->
         <section id="calendar-view" class="flex-1 flex flex-col min-h-0">
+            <!-- Quick Type Filter & Mini Legend Strip -->
+            <div class="shrink-0 flex items-center justify-between px-3 py-1.5 bg-appBg border-b app-border">
+                <div id="calendar-type-filter" class="inline-flex bg-surface p-0.5 rounded-lg border app-border">
+                    <button type="button" data-filter="all" class="cal-filter-btn px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-colors">All</button>
+                    <button type="button" data-filter="schedules" class="cal-filter-btn px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-colors">Schedules</button>
+                    <button type="button" data-filter="tasks" class="cal-filter-btn px-2.5 py-0.5 text-[11px] font-medium rounded-md transition-colors">Tasks</button>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] text-secondaryText">
+                    <span class="inline-flex items-center gap-1"><span class="w-1.5 h-3 rounded-[1px] bg-[#60A5FA]"></span>Task</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#818CF8]"></span>Schedule</span>
+                </div>
+            </div>
+
             <!-- Weekday Column Headers (Sun - Sat) -->
-            <div class="shrink-0 grid grid-cols-7 px-1.5 pt-1 pb-2 text-center bg-amoled">
-                <div class="text-[11.5px] font-normal text-[#636363]">Sun</div>
-                <div class="text-[11.5px] font-normal text-[#636363]">Mon</div>
-                <div class="text-[11.5px] font-normal text-[#636363]">Tue</div>
-                <div class="text-[11.5px] font-normal text-[#636363]">Wed</div>
-                <div class="text-[11.5px] font-normal text-[#636363]">Thu</div>
-                <div class="text-[11.5px] font-normal text-[#636363]">Fri</div>
-                <div class="text-[11.5px] font-normal text-[#636363]">Sat</div>
+            <div class="shrink-0 grid grid-cols-7 px-1.5 pt-1.5 pb-1 text-center bg-appBg">
+                <div class="text-[11px] font-medium text-mutedText">Sun</div>
+                <div class="text-[11px] font-medium text-mutedText">Mon</div>
+                <div class="text-[11px] font-medium text-mutedText">Tue</div>
+                <div class="text-[11px] font-medium text-mutedText">Wed</div>
+                <div class="text-[11px] font-medium text-mutedText">Thu</div>
+                <div class="text-[11px] font-medium text-mutedText">Fri</div>
+                <div class="text-[11px] font-medium text-mutedText">Sat</div>
             </div>
 
             <!-- Calendar Dates Grid (5 Rows x 7 Columns) -->
-            <main id="calendar-grid" class="flex-1 grid grid-cols-7 grid-rows-5 px-1.5 pt-0.5 pb-2 bg-amoled min-h-0 overflow-hidden">
+            <main id="calendar-grid" class="flex-1 grid grid-cols-7 grid-rows-5 px-1.5 pt-0.5 pb-2 bg-appBg min-h-0 overflow-hidden">
                 <!-- Populated dynamically via JavaScript -->
             </main>
         </section>
 
-        <!-- Tasks View (Synced with ChatGPT API & MCP) -->
-        <section id="tasks-view" class="hidden flex-1 flex-col min-h-0 px-4 pt-1 pb-4 bg-amoled overflow-y-auto">
-            <div id="tasks-list" class="space-y-2.5">
+        <!-- 2. Task List View -->
+        <section id="tasks-view" class="hidden flex-1 flex-col min-h-0 bg-appBg">
+            <div id="task-status-filters" class="shrink-0 flex items-center gap-1.5 px-4 py-2.5 overflow-x-auto border-b app-border">
+                <!-- Status filter pills populated dynamically -->
+            </div>
+            <div id="tasks-list" class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
                 <!-- Populated dynamically -->
             </div>
         </section>
 
-        <!-- ChatGPT / API Connection Modal -->
-        <section id="connect-view" class="hidden flex-1 flex-col min-h-0 px-4 pt-2 pb-4 bg-amoled overflow-y-auto space-y-4">
-            <div class="bg-[#111111] border border-white/10 rounded-2xl p-4 space-y-2">
-                <div class="text-sm font-semibold text-white">ChatGPT MCP Endpoint</div>
-                <p class="text-xs text-gray-400">Add as a Streamable HTTP MCP server in ChatGPT Connectors / Developer mode:</p>
+        <!-- 3. Schedule List View -->
+        <section id="schedules-view" class="hidden flex-1 flex-col min-h-0 bg-appBg">
+            <div class="shrink-0 px-4 py-2.5 space-y-2 border-b app-border">
+                <div id="schedule-status-filters" class="flex items-center gap-1.5 overflow-x-auto"></div>
+                <div id="schedule-category-filters" class="flex items-center gap-1.5 overflow-x-auto"></div>
+            </div>
+            <div id="schedules-list" class="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+        <!-- 4. Daily Agenda View -->
+        <section id="agenda-view" class="hidden flex-1 flex-col min-h-0 bg-appBg">
+            <div class="shrink-0 flex items-center justify-between px-4 py-2.5 border-b app-border bg-surface">
+                <div>
+                    <div id="agenda-date-title" class="text-sm font-semibold text-primaryText">Friday, Dec 11</div>
+                    <div id="agenda-date-sub" class="text-[11px] text-secondaryText">Daily Agenda</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="agenda-prev-btn" type="button" class="px-2.5 py-1 rounded-lg bg-elevated text-xs text-primaryText hover:opacity-80">&lsaquo;</button>
+                    <button id="agenda-today-btn" type="button" class="px-2.5 py-1 rounded-lg bg-elevated text-xs text-accentBlue font-medium hover:opacity-80">Today</button>
+                    <button id="agenda-next-btn" type="button" class="px-2.5 py-1 rounded-lg bg-elevated text-xs text-primaryText hover:opacity-80">&rsaquo;</button>
+                </div>
+            </div>
+            <div id="agenda-list" class="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+        <!-- 5. Connect & Preferences View -->
+        <section id="connect-view" class="hidden flex-1 flex-col min-h-0 px-4 pt-3 pb-4 bg-appBg overflow-y-auto space-y-3.5">
+            <div class="bg-surface border app-border rounded-2xl p-4 space-y-2">
+                <div class="text-sm font-semibold text-primaryText">ChatGPT MCP Endpoint</div>
+                <p class="text-xs text-secondaryText">Add as a Streamable HTTP MCP server in ChatGPT Connectors / Developer mode:</p>
                 <div class="flex items-center gap-2">
-                    <code id="mcp-url-box" class="flex-1 text-xs bg-black px-3 py-2 rounded-lg text-[#7FA0FF] truncate border border-white/10"></code>
+                    <code id="mcp-url-box" class="flex-1 text-xs bg-appBg px-3 py-2 rounded-lg text-accentBlue truncate border app-border"></code>
                     <button type="button" data-copy-target="mcp-url-box" class="copy-btn text-xs bg-accentBlue px-3 py-2 rounded-lg text-white font-medium">Copy</button>
                 </div>
             </div>
 
-            <div class="bg-[#111111] border border-white/10 rounded-2xl p-4 space-y-2">
-                <div class="text-sm font-semibold text-white">ChatGPT Custom GPT OpenAPI Schema</div>
-                <p class="text-xs text-gray-400">Import this URL in Custom GPT &rarr; Configure &rarr; Actions &rarr; Import from URL:</p>
+            <div class="bg-surface border app-border rounded-2xl p-4 space-y-2">
+                <div class="text-sm font-semibold text-primaryText">ChatGPT Custom GPT OpenAPI Schema</div>
+                <p class="text-xs text-secondaryText">Import this URL in Custom GPT &rarr; Configure &rarr; Actions &rarr; Import from URL:</p>
                 <div class="flex items-center gap-2">
-                    <code id="openapi-url-box" class="flex-1 text-xs bg-black px-3 py-2 rounded-lg text-[#7FA0FF] truncate border border-white/10"></code>
+                    <code id="openapi-url-box" class="flex-1 text-xs bg-appBg px-3 py-2 rounded-lg text-accentBlue truncate border app-border"></code>
                     <button type="button" data-copy-target="openapi-url-box" class="copy-btn text-xs bg-accentBlue px-3 py-2 rounded-lg text-white font-medium">Copy</button>
                 </div>
             </div>
 
-            <div class="bg-[#111111] border border-white/10 rounded-2xl p-4 space-y-2">
-                <div class="text-sm font-semibold text-white">Hide Browser Bar Permanently</div>
-                <p class="text-xs text-gray-400">Open browser menu (&vellip; / Share) &rarr; <span class="text-gray-200 font-medium">Add to Home Screen / Install app</span> to launch full screen with no browser header.</p>
-                <button id="connect-fullscreen-btn" type="button" class="w-full mt-1 bg-[#1B2338] hover:bg-[#232e4a] text-[#8AA8FF] text-xs font-medium py-2.5 rounded-xl border border-accentBlue/30">
-                    Enter Full Screen Now
-                </button>
+            <div class="bg-surface border app-border rounded-2xl p-4 space-y-2.5">
+                <div class="text-sm font-semibold text-primaryText">Display &amp; Full Screen</div>
+                <p class="text-xs text-secondaryText">Open browser menu (&vellip; / Share) &rarr; <span class="text-primaryText font-medium">Add to Home Screen / Install app</span> to launch full screen with no browser header.</p>
+                <div class="flex gap-2">
+                    <button id="connect-fullscreen-btn" type="button" class="flex-1 bg-elevated hover:opacity-90 text-accentBlue text-xs font-medium py-2.5 rounded-xl border app-border">
+                        Enter Full Screen
+                    </button>
+                    <button id="connect-theme-btn" type="button" class="flex-1 bg-elevated hover:opacity-90 text-primaryText text-xs font-medium py-2.5 rounded-xl border app-border">
+                        Switch Theme
+                    </button>
+                </div>
             </div>
         </section>
 
         <!-- Floating Action Button (FAB) -->
-        <button id="fab-add-btn" aria-label="Add Event or Task" class="absolute bottom-[82px] right-5 w-[54px] h-[54px] rounded-full bg-accentBlue hover:bg-[#3b67eb] active:scale-95 transition-all duration-150 flex items-center justify-center shadow-[0_6px_20px_rgba(71,115,250,0.38)] z-20">
+        <button id="fab-add-btn" aria-label="Add Event or Task" class="absolute bottom-[82px] right-5 w-[54px] h-[54px] rounded-full bg-accentBlue hover:opacity-90 active:scale-95 transition-transform duration-150 flex items-center justify-center shadow-[0_6px_20px_rgba(96,165,250,0.32)] z-20">
             <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -164,49 +303,51 @@
         </button>
 
         <!-- Bottom Navigation Bar -->
-        <nav class="shrink-0 min-h-[68px] bg-amoled px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around z-10">
-            <!-- 1. Tasks / Rounded Checkmark Squircle -->
-            <button data-tab="tasks" class="nav-tab p-2.5 rounded-xl text-[#505050] hover:text-gray-300 transition-colors" aria-label="Tasks">
-                <svg class="w-[27px] h-[27px]" viewBox="0 0 24 24" fill="currentColor">
+        <nav class="shrink-0 min-h-[68px] bg-appBg border-t app-border px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around z-10">
+            <!-- 1. Tasks -->
+            <button data-tab="tasks" class="nav-tab p-2.5 rounded-xl text-mutedText hover:text-primaryText transition-colors relative" aria-label="Tasks">
+                <svg class="w-[26px] h-[26px]" viewBox="0 0 24 24" fill="currentColor">
                     <path fill-rule="evenodd" clip-rule="evenodd" d="M6.5 3C4.567 3 3 4.567 3 6.5v11C3 19.433 4.567 21 6.5 21h11c1.933 0 3.5-1.567 3.5-3.5v-11C21 4.567 19.433 3 17.5 3h-11zm10.207 6.707a1 1 0 0 0-1.414-1.414L10.5 13.086l-1.793-1.793a1 1 0 0 0-1.414 1.414l2.5 2.5a1 1 0 0 0 1.414 0l5.5-5.5z"/>
                 </svg>
+                <span id="nav-tasks-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full"></span>
             </button>
 
-            <!-- 2. Calendar Active Tab (Shows dynamic selected date inside calendar icon) -->
+            <!-- 2. Calendar (Active Tab) -->
             <button data-tab="calendar" class="nav-tab p-2.5 rounded-xl text-accentBlue relative flex items-center justify-center transition-colors" aria-label="Calendar">
-                <div class="relative w-[27px] h-[27px]">
+                <div class="relative w-[26px] h-[26px]">
                     <svg class="w-full h-full" viewBox="0 0 24 24" fill="currentColor">
                         <rect x="7" y="2" width="2.2" height="4" rx="1.1"></rect>
                         <rect x="14.8" y="2" width="2.2" height="4" rx="1.1"></rect>
                         <rect x="3" y="4.5" width="18" height="17" rx="4.5"></rect>
                     </svg>
-                    <span id="nav-calendar-day" class="absolute inset-0 flex items-center justify-center text-[11.5px] font-bold text-black pt-[3.5px]">
-                        10
+                    <span id="nav-calendar-day" class="absolute inset-0 flex items-center justify-center text-[11px] font-bold pt-[3.5px]" style="color: var(--bg-app);">
+                        11
                     </span>
                 </div>
             </button>
 
-            <!-- 3. Matrix / Four Rounded Leaf Quadrants Icon -->
-            <button data-tab="matrix" class="nav-tab p-2.5 rounded-xl text-[#505050] hover:text-gray-300 transition-colors" aria-label="Eisenhower Matrix">
-                <svg class="w-[27px] h-[27px]" viewBox="0 0 24 24" fill="currentColor">
+            <!-- 3. Schedules List -->
+            <button data-tab="schedules" class="nav-tab p-2.5 rounded-xl text-mutedText hover:text-primaryText transition-colors relative" aria-label="Schedules">
+                <svg class="w-[26px] h-[26px]" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M3 7a4 4 0 0 1 4-4 4 4 0 0 1 4 4v2.5A1.5 1.5 0 0 1 9.5 11H7a4 4 0 0 1-4-4Z"/>
                     <path d="M13 7a4 4 0 0 1 4-4 4 4 0 0 1 4 4 4 4 0 0 1-4 4h-2.5A1.5 1.5 0 0 1 13 9.5V7Z"/>
                     <path d="M3 17a4 4 0 0 1 4-4h2.5a1.5 1.5 0 0 1 1.5 1.5V17a4 4 0 0 1-4 4 4 4 0 0 1-4-4Z"/>
                     <path d="M13 14.5a1.5 1.5 0 0 1 1.5-1.5H17a4 4 0 0 1 4 4 4 4 0 0 1-4 4 4 4 0 0 1-4-4v-2.5Z"/>
                 </svg>
+                <span id="nav-schedules-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full"></span>
             </button>
 
-            <!-- 4. Focus / Pomodoro Target Icon -->
-            <button data-tab="focus" class="nav-tab p-2.5 rounded-xl text-[#505050] hover:text-gray-300 transition-colors" aria-label="Focus Timer">
-                <svg class="w-[27px] h-[27px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <!-- 4. Daily Agenda -->
+            <button data-tab="agenda" class="nav-tab p-2.5 rounded-xl text-mutedText hover:text-primaryText transition-colors" aria-label="Daily Agenda">
+                <svg class="w-[26px] h-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                     <circle cx="12" cy="12" r="9"/>
                     <circle cx="12" cy="12" r="4.1" fill="currentColor" stroke="none"/>
                 </svg>
             </button>
 
-            <!-- 5. More / ChatGPT Connect Settings -->
-            <button data-tab="more" class="nav-tab p-2.5 rounded-xl text-[#505050] hover:text-gray-300 transition-colors" aria-label="More">
-                <svg class="w-[27px] h-[27px]" viewBox="0 0 24 24" fill="currentColor">
+            <!-- 5. More / Connect -->
+            <button data-tab="more" class="nav-tab p-2.5 rounded-xl text-mutedText hover:text-primaryText transition-colors" aria-label="More">
+                <svg class="w-[26px] h-[26px]" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="6" cy="12" r="1.75"/>
                     <circle cx="12" cy="12" r="1.75"/>
                     <circle cx="18" cy="12" r="1.75"/>
@@ -214,57 +355,77 @@
             </button>
         </nav>
 
-        <!-- Interactive Bottom Sheet / Modal for Viewing & Adding Events or Tasks -->
+        <!-- Interactive Bottom Sheet Modal (Daily Agenda + Create / Edit Event & Task) -->
         <div id="event-modal" class="fixed inset-0 bg-black/75 backdrop-blur-xs z-40 hidden items-end justify-center md:absolute">
-            <div id="event-modal-sheet" class="w-full bg-[#141414] border-t border-white/10 rounded-t-3xl p-5 pb-[max(2rem,env(safe-area-inset-bottom))] transform transition-transform duration-200 translate-y-full">
-                <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4"></div>
+            <div id="event-modal-sheet" class="w-full bg-surface border-t app-border rounded-t-3xl p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] transform transition-transform duration-200 translate-y-full max-h-[85dvh] flex flex-col">
+                <div class="w-10 h-1 bg-mutedText/40 rounded-full mx-auto mb-3 shrink-0"></div>
 
-                <div class="flex items-center justify-between mb-3">
-                    <h2 id="modal-date-heading" class="text-lg font-semibold text-white">Thursday, Dec 10</h2>
-                    <button id="close-modal-btn" class="text-sm text-gray-400 hover:text-white px-2 py-1">Done</button>
-                </div>
-
-                <!-- Events & Tasks List for Selected Date -->
-                <div id="modal-events-list" class="space-y-2 mb-4 max-h-52 overflow-y-auto"></div>
-
-                <!-- Mode Switch & Color / Priority Picker -->
-                <div class="flex items-center justify-between gap-2 mb-2.5">
-                    <div id="modal-mode-switch" class="inline-flex bg-[#1F1F1F] p-0.5 rounded-lg border border-white/10">
-                        <button type="button" data-mode="event" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md bg-accentBlue text-white transition-colors">Schedule</button>
-                        <button type="button" data-mode="task" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md text-gray-400 hover:text-white transition-colors">Task</button>
+                <div class="flex items-center justify-between mb-3 shrink-0">
+                    <div>
+                        <h2 id="modal-date-heading" class="text-lg font-semibold text-primaryText">Friday, Dec 11</h2>
+                        <p id="modal-editing-label" class="hidden text-[11px] text-accentBlue font-medium">Editing item</p>
                     </div>
-                    <div id="modal-color-picker" class="flex items-center gap-1.5">
-                        <!-- Color / Priority chips injected via JS -->
+                    <div class="flex items-center gap-2">
+                        <button id="cancel-edit-btn" type="button" class="hidden text-xs text-secondaryText hover:text-primaryText px-2 py-1">Cancel Edit</button>
+                        <button id="close-modal-btn" type="button" class="text-sm text-secondaryText hover:text-primaryText px-2 py-1">Done</button>
                     </div>
                 </div>
 
-                <!-- Add New Event / Task Input -->
-                <form id="add-event-form" class="space-y-2">
-                    <div class="flex gap-2">
-                        <input
-                            type="text"
-                            id="new-event-input"
-                            placeholder="Add schedule..."
-                            class="flex-1 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-4 py-3 border border-white/10 focus:outline-none focus:border-accentBlue min-w-0"
-                            autocomplete="off"
-                        >
-                        <input
-                            type="text"
-                            id="new-event-time"
-                            placeholder="Time"
-                            class="w-20 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-2.5 py-3 border border-white/10 focus:outline-none focus:border-accentBlue"
-                            autocomplete="off"
-                        >
-                        <button type="submit" class="bg-accentBlue hover:bg-[#3b67eb] text-white font-medium text-sm px-4 py-3 rounded-xl transition-colors shrink-0">
-                            Add
-                        </button>
+                <!-- Day Agenda List -->
+                <div id="modal-events-list" class="space-y-2 mb-4 overflow-y-auto min-h-0 flex-1"></div>
+
+                <!-- Mode Switch & Category / Priority Picker -->
+                <div class="shrink-0 space-y-2 pt-2 border-t app-border">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div id="modal-mode-switch" class="inline-flex bg-elevated p-0.5 rounded-lg border app-border">
+                            <button type="button" data-mode="event" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md transition-colors">Schedule</button>
+                            <button type="button" data-mode="task" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md transition-colors">Task</button>
+                        </div>
+                        <div id="modal-color-picker" class="flex items-center gap-1.5 flex-wrap"></div>
                     </div>
-                </form>
+
+                    <!-- Create / Edit Form -->
+                    <form id="add-event-form" class="space-y-2">
+                        <div class="flex gap-2">
+                            <input
+                                type="text"
+                                id="new-event-input"
+                                placeholder="Add schedule..."
+                                class="flex-1 bg-elevated text-primaryText placeholder-mutedText text-sm rounded-xl px-3.5 py-2.5 border app-border focus:outline-none focus:border-accentBlue min-w-0"
+                                autocomplete="off"
+                            >
+                            <input
+                                type="text"
+                                id="new-event-time"
+                                placeholder="Time"
+                                class="w-24 bg-elevated text-primaryText placeholder-mutedText text-sm rounded-xl px-2.5 py-2.5 border app-border focus:outline-none focus:border-accentBlue"
+                                autocomplete="off"
+                            >
+                            <input
+                                type="date"
+                                id="new-item-date"
+                                class="hidden w-32 bg-elevated text-primaryText text-xs rounded-xl px-2 py-2.5 border app-border focus:outline-none focus:border-accentBlue"
+                            >
+                        </div>
+                        <div class="flex gap-2">
+                            <input
+                                type="text"
+                                id="new-item-notes"
+                                placeholder="Notes (optional)..."
+                                class="flex-1 bg-elevated text-primaryText placeholder-mutedText text-xs rounded-xl px-3.5 py-2 border app-border focus:outline-none focus:border-accentBlue min-w-0"
+                                autocomplete="off"
+                            >
+                            <button id="modal-submit-btn" type="submit" class="bg-accentBlue hover:opacity-90 text-white font-medium text-sm px-4 py-2 rounded-xl transition-opacity shrink-0">
+                                Add
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 
         <!-- Subtle Toast Notification -->
-        <div id="toast-msg" class="absolute top-16 left-1/2 -translate-x-1/2 bg-[#222222] text-white text-xs font-medium px-4 py-2 rounded-full border border-white/10 shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+        <div id="toast-msg" class="absolute top-16 left-1/2 -translate-x-1/2 bg-elevated text-primaryText text-xs font-medium px-4 py-2 rounded-full border app-border shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
             Message
         </div>
 
@@ -272,85 +433,205 @@
 
     <script>
         /**
-         * Calendar Data & State Management
-         * Replicates the exact December layout:
-         * Sun Nov 29, Mon Nov 30, Tue Dec 1 ... Thu Dec 31, Fri Jan 1, Sat Jan 2
-         * Selected Date: Dec 10
+         * Centralized Colour Tokens & Semantic Mappings
+         * Strictly separates Task completion states from Schedule temporal states & categories.
          */
+        const COLOR_TOKENS = {
+            theme: {
+                bgApp: 'var(--bg-app)',
+                surface: 'var(--bg-surface)',
+                elevated: 'var(--bg-elevated)',
+                textPrimary: 'var(--text-primary)',
+                textSecondary: 'var(--text-secondary)',
+                textMuted: 'var(--text-muted)',
+                accentPrimary: 'var(--accent-primary)',
+            },
+            taskStatus: {
+                pending: {
+                    key: 'pending',
+                    label: 'Pending',
+                    hex: '#60A5FA',
+                    bgTint: 'rgba(96, 165, 250, 0.12)',
+                    borderTint: 'rgba(96, 165, 250, 0.35)',
+                    pillBg: 'rgba(96, 165, 250, 0.14)',
+                    textColor: '#93C5FD',
+                    symbol: '☐',
+                },
+                completed: {
+                    key: 'completed',
+                    label: 'Completed',
+                    hex: '#34D399',
+                    bgTint: 'rgba(52, 211, 153, 0.10)',
+                    borderTint: 'rgba(52, 211, 153, 0.32)',
+                    pillBg: 'rgba(52, 211, 153, 0.12)',
+                    textColor: '#6EE7B7',
+                    symbol: '✓',
+                },
+                overdue: {
+                    key: 'overdue',
+                    label: 'Overdue',
+                    hex: '#FB7185',
+                    bgTint: 'rgba(251, 113, 133, 0.14)',
+                    borderTint: 'rgba(251, 113, 133, 0.42)',
+                    pillBg: 'rgba(251, 113, 133, 0.16)',
+                    textColor: '#FDA4AF',
+                    symbol: '!',
+                },
+                cancelled: {
+                    key: 'cancelled',
+                    label: 'Cancelled',
+                    hex: '#64748B',
+                    bgTint: 'rgba(100, 116, 139, 0.10)',
+                    borderTint: 'rgba(100, 116, 139, 0.28)',
+                    pillBg: 'rgba(100, 116, 139, 0.14)',
+                    textColor: '#94A3B8',
+                    symbol: '✕',
+                },
+            },
+            scheduleStatus: {
+                upcoming: {
+                    key: 'upcoming',
+                    label: 'Upcoming',
+                    hex: '#818CF8',
+                    bgTint: 'rgba(129, 140, 248, 0.14)',
+                    borderTint: 'rgba(129, 140, 248, 0.35)',
+                    symbol: '●',
+                },
+                active: {
+                    key: 'active',
+                    label: 'Now',
+                    hex: '#22D3EE',
+                    bgTint: 'rgba(34, 211, 238, 0.15)',
+                    borderTint: 'rgba(34, 211, 238, 0.50)',
+                    symbol: '◉',
+                },
+                past: {
+                    key: 'past',
+                    label: 'Past',
+                    hex: '#64748B',
+                    bgTint: 'rgba(100, 116, 139, 0.12)',
+                    borderTint: 'rgba(100, 116, 139, 0.25)',
+                    symbol: '◷',
+                },
+                cancelled: {
+                    key: 'cancelled',
+                    label: 'Cancelled',
+                    hex: '#475569',
+                    bgTint: 'rgba(71, 85, 105, 0.12)',
+                    borderTint: 'rgba(71, 85, 105, 0.30)',
+                    symbol: '⊘',
+                },
+            },
+            categories: {
+                work:      { key: 'work',      label: 'Work',      hex: '#60A5FA', bgTint: 'rgba(96, 165, 250, 0.13)',  borderTint: 'rgba(96, 165, 250, 0.34)',  textLight: '#1D4ED8', textDark: '#93C5FD' },
+                personal:  { key: 'personal',  label: 'Personal',  hex: '#34D399', bgTint: 'rgba(52, 211, 153, 0.13)',  borderTint: 'rgba(52, 211, 153, 0.34)',  textLight: '#047857', textDark: '#6EE7B7' },
+                important: { key: 'important', label: 'Important', hex: '#FBBF24', bgTint: 'rgba(251, 191, 36, 0.14)',  borderTint: 'rgba(251, 191, 36, 0.36)',  textLight: '#B45309', textDark: '#FCD34D' },
+                urgent:    { key: 'urgent',    label: 'Urgent',    hex: '#FB7185', bgTint: 'rgba(251, 113, 133, 0.14)', borderTint: 'rgba(251, 113, 133, 0.38)', textLight: '#BE123C', textDark: '#FDA4AF' },
+                other:     { key: 'other',     label: 'Other',     hex: '#A78BFA', bgTint: 'rgba(167, 139, 250, 0.14)', borderTint: 'rgba(167, 139, 250, 0.36)', textLight: '#6D28D9', textDark: '#C4B5FD' },
+            },
+        };
+
+        const LEGACY_TO_CATEGORY = {
+            blue: 'work',
+            green: 'personal',
+            yellow: 'important',
+            red: 'urgent',
+            purple: 'other',
+            work: 'work',
+            personal: 'personal',
+            important: 'important',
+            urgent: 'urgent',
+            other: 'other',
+        };
+
+        const CATEGORY_TO_LEGACY = {
+            work: 'blue',
+            personal: 'green',
+            important: 'yellow',
+            urgent: 'red',
+            other: 'purple',
+        };
+
         const calendarDays = [
             // Row 1
-            { day: 29, month: 'Nov', isCurrentMonth: false, id: 'nov-29' },
-            { day: 30, month: 'Nov', isCurrentMonth: false, id: 'nov-30' },
-            { day: 1,  month: 'Dec', isCurrentMonth: true,  id: 'dec-1' },
-            { day: 2,  month: 'Dec', isCurrentMonth: true,  id: 'dec-2' },
-            { day: 3,  month: 'Dec', isCurrentMonth: true,  id: 'dec-3' },
-            { day: 4,  month: 'Dec', isCurrentMonth: true,  id: 'dec-4' },
-            { day: 5,  month: 'Dec', isCurrentMonth: true,  id: 'dec-5' },
+            { day: 29, month: 'Nov', iso: '2026-11-29', isCurrentMonth: false, id: 'nov-29' },
+            { day: 30, month: 'Nov', iso: '2026-11-30', isCurrentMonth: false, id: 'nov-30' },
+            { day: 1,  month: 'Dec', iso: '2026-12-01', isCurrentMonth: true,  id: 'dec-1' },
+            { day: 2,  month: 'Dec', iso: '2026-12-02', isCurrentMonth: true,  id: 'dec-2' },
+            { day: 3,  month: 'Dec', iso: '2026-12-03', isCurrentMonth: true,  id: 'dec-3' },
+            { day: 4,  month: 'Dec', iso: '2026-12-04', isCurrentMonth: true,  id: 'dec-4' },
+            { day: 5,  month: 'Dec', iso: '2026-12-05', isCurrentMonth: true,  id: 'dec-5' },
             // Row 2
-            { day: 6,  month: 'Dec', isCurrentMonth: true,  id: 'dec-6' },
-            { day: 7,  month: 'Dec', isCurrentMonth: true,  id: 'dec-7' },
-            { day: 8,  month: 'Dec', isCurrentMonth: true,  id: 'dec-8' },
-            { day: 9,  month: 'Dec', isCurrentMonth: true,  id: 'dec-9' },
-            { day: 10, month: 'Dec', isCurrentMonth: true,  id: 'dec-10' },
-            { day: 11, month: 'Dec', isCurrentMonth: true,  id: 'dec-11' },
-            { day: 12, month: 'Dec', isCurrentMonth: true,  id: 'dec-12' },
+            { day: 6,  month: 'Dec', iso: '2026-12-06', isCurrentMonth: true,  id: 'dec-6' },
+            { day: 7,  month: 'Dec', iso: '2026-12-07', isCurrentMonth: true,  id: 'dec-7' },
+            { day: 8,  month: 'Dec', iso: '2026-12-08', isCurrentMonth: true,  id: 'dec-8' },
+            { day: 9,  month: 'Dec', iso: '2026-12-09', isCurrentMonth: true,  id: 'dec-9' },
+            { day: 10, month: 'Dec', iso: '2026-12-10', isCurrentMonth: true,  id: 'dec-10' },
+            { day: 11, month: 'Dec', iso: '2026-12-11', isCurrentMonth: true,  id: 'dec-11' },
+            { day: 12, month: 'Dec', iso: '2026-12-12', isCurrentMonth: true,  id: 'dec-12' },
             // Row 3
-            { day: 13, month: 'Dec', isCurrentMonth: true,  id: 'dec-13' },
-            { day: 14, month: 'Dec', isCurrentMonth: true,  id: 'dec-14' },
-            { day: 15, month: 'Dec', isCurrentMonth: true,  id: 'dec-15' },
-            { day: 16, month: 'Dec', isCurrentMonth: true,  id: 'dec-16' },
-            { day: 17, month: 'Dec', isCurrentMonth: true,  id: 'dec-17' },
-            { day: 18, month: 'Dec', isCurrentMonth: true,  id: 'dec-18' },
-            { day: 19, month: 'Dec', isCurrentMonth: true,  id: 'dec-19' },
+            { day: 13, month: 'Dec', iso: '2026-12-13', isCurrentMonth: true,  id: 'dec-13' },
+            { day: 14, month: 'Dec', iso: '2026-12-14', isCurrentMonth: true,  id: 'dec-14' },
+            { day: 15, month: 'Dec', iso: '2026-12-15', isCurrentMonth: true,  id: 'dec-15' },
+            { day: 16, month: 'Dec', iso: '2026-12-16', isCurrentMonth: true,  id: 'dec-16' },
+            { day: 17, month: 'Dec', iso: '2026-12-17', isCurrentMonth: true,  id: 'dec-17' },
+            { day: 18, month: 'Dec', iso: '2026-12-18', isCurrentMonth: true,  id: 'dec-18' },
+            { day: 19, month: 'Dec', iso: '2026-12-19', isCurrentMonth: true,  id: 'dec-19' },
             // Row 4
-            { day: 20, month: 'Dec', isCurrentMonth: true,  id: 'dec-20' },
-            { day: 21, month: 'Dec', isCurrentMonth: true,  id: 'dec-21' },
-            { day: 22, month: 'Dec', isCurrentMonth: true,  id: 'dec-22' },
-            { day: 23, month: 'Dec', isCurrentMonth: true,  id: 'dec-23' },
-            { day: 24, month: 'Dec', isCurrentMonth: true,  id: 'dec-24' },
-            { day: 25, month: 'Dec', isCurrentMonth: true,  id: 'dec-25' },
-            { day: 26, month: 'Dec', isCurrentMonth: true,  id: 'dec-26' },
+            { day: 20, month: 'Dec', iso: '2026-12-20', isCurrentMonth: true,  id: 'dec-20' },
+            { day: 21, month: 'Dec', iso: '2026-12-21', isCurrentMonth: true,  id: 'dec-21' },
+            { day: 22, month: 'Dec', iso: '2026-12-22', isCurrentMonth: true,  id: 'dec-22' },
+            { day: 23, month: 'Dec', iso: '2026-12-23', isCurrentMonth: true,  id: 'dec-23' },
+            { day: 24, month: 'Dec', iso: '2026-12-24', isCurrentMonth: true,  id: 'dec-24' },
+            { day: 25, month: 'Dec', iso: '2026-12-25', isCurrentMonth: true,  id: 'dec-25' },
+            { day: 26, month: 'Dec', iso: '2026-12-26', isCurrentMonth: true,  id: 'dec-26' },
             // Row 5
-            { day: 27, month: 'Dec', isCurrentMonth: true,  id: 'dec-27' },
-            { day: 28, month: 'Dec', isCurrentMonth: true,  id: 'dec-28' },
-            { day: 29, month: 'Dec', isCurrentMonth: true,  id: 'dec-29' },
-            { day: 30, month: 'Dec', isCurrentMonth: true,  id: 'dec-30' },
-            { day: 31, month: 'Dec', isCurrentMonth: true,  id: 'dec-31' },
-            { day: 1,  month: 'Jan', isCurrentMonth: false, id: 'jan-1' },
-            { day: 2,  month: 'Jan', isCurrentMonth: false, id: 'jan-2' }
+            { day: 27, month: 'Dec', iso: '2026-12-27', isCurrentMonth: true,  id: 'dec-27' },
+            { day: 28, month: 'Dec', iso: '2026-12-28', isCurrentMonth: true,  id: 'dec-28' },
+            { day: 29, month: 'Dec', iso: '2026-12-29', isCurrentMonth: true,  id: 'dec-29' },
+            { day: 30, month: 'Dec', iso: '2026-12-30', isCurrentMonth: true,  id: 'dec-30' },
+            { day: 31, month: 'Dec', iso: '2026-12-31', isCurrentMonth: true,  id: 'dec-31' },
+            { day: 1,  month: 'Jan', iso: '2027-01-01', isCurrentMonth: false, id: 'jan-1' },
+            { day: 2,  month: 'Jan', iso: '2027-01-02', isCurrentMonth: false, id: 'jan-2' },
         ];
 
+        const DAY_BY_ID = Object.fromEntries(calendarDays.map((d) => [d.id, d]));
+        const DAY_BY_ISO = Object.fromEntries(calendarDays.map((d) => [d.iso, d]));
+
+        function getTodayInfo() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const iso = `${yyyy}-${mm}-${dd}`;
+            const matched = DAY_BY_ISO[iso];
+            return {
+                iso,
+                id: matched ? matched.id : 'dec-11',
+                dayNumber: matched ? matched.day : now.getDate(),
+                minutes: now.getHours() * 60 + now.getMinutes(),
+            };
+        }
+
         const LOCAL_STORAGE_KEY = 'december_calendar_local_v1';
+        const THEME_STORAGE_KEY = 'december_calendar_theme_v1';
         const REMOTE_API_BASE = 'https://bfjnyohymxsbxcgfgziy.supabase.co/functions/v1/calendar-api';
         const isLocalServer = ['localhost', '127.0.0.1'].includes(window.location.hostname)
             || window.location.hostname.endsWith('.trycloudflare.com');
         const API_BASE = isLocalServer ? '' : REMOTE_API_BASE;
         const apiUrl = (path) => `${API_BASE}${path}`;
 
-        const TODAY_ID = 'dec-10';
-
-        // TickTick Dark Mode Color Palettes
-        const EVENT_STYLES = {
-            blue:   { pill: 'bg-[#111B35] text-[#859CD4]', card: 'bg-[#121D38] border-[#4773FA]/25', dot: 'bg-[#4773FA]', swatch: 'bg-[#4773FA]', label: 'Blue' },
-            green:  { pill: 'bg-[#0F241E] text-[#5FC49D]', card: 'bg-[#102620] border-[#34B887]/25', dot: 'bg-[#34B887]', swatch: 'bg-[#34B887]', label: 'Green' },
-            yellow: { pill: 'bg-[#29200F] text-[#E6B34C]', card: 'bg-[#241C0D] border-[#E5A024]/25', dot: 'bg-[#E5A024]', swatch: 'bg-[#E5A024]', label: 'Yellow' },
-            red:    { pill: 'bg-[#2B1418] text-[#F07575]', card: 'bg-[#241216] border-[#E54D4D]/25', dot: 'bg-[#E54D4D]', swatch: 'bg-[#E54D4D]', label: 'Red' },
-            purple: { pill: 'bg-[#211533] text-[#AF88F7]', card: 'bg-[#1C122B] border-[#9666F2]/25', dot: 'bg-[#9666F2]', swatch: 'bg-[#9666F2]', label: 'Purple' },
-        };
-
-        const TASK_STYLES = {
-            high:      { pill: 'bg-[#2B1418] text-[#F27474] border-l-2 border-[#E54D4D]', card: 'bg-[#221216] border-[#E54D4D]/30', boxBorder: 'border-[#E54D4D]', boxFill: 'bg-[#E54D4D] border-[#E54D4D] text-white', dot: 'bg-[#E54D4D]', label: 'High' },
-            medium:    { pill: 'bg-[#29200F] text-[#EAB34B] border-l-2 border-[#E5A024]', card: 'bg-[#211A0D] border-[#E5A024]/30', boxBorder: 'border-[#E5A024]', boxFill: 'bg-[#E5A024] border-[#E5A024] text-black', dot: 'bg-[#E5A024]', label: 'Med' },
-            low:       { pill: 'bg-[#101E38] text-[#6D9BFF] border-l-2 border-[#4773FA]', card: 'bg-[#111C33] border-[#4773FA]/30', boxBorder: 'border-[#4773FA]', boxFill: 'bg-[#4773FA] border-[#4773FA] text-white', dot: 'bg-[#4773FA]', label: 'Low' },
-            completed: { pill: 'bg-[#161616] text-[#555555] border-l-2 border-[#444444] line-through', card: 'bg-[#121212] border-white/10', boxBorder: 'border-[#505050]', boxFill: 'bg-[#3A3A3A] border-[#3A3A3A] text-white', dot: 'bg-[#555555]', label: 'Done' },
-        };
-
         // State
         let activeTab = 'calendar';
-        let selectedDateId = TODAY_ID;
+        let selectedDateId = getTodayInfo().id;
+        let calendarFilter = 'all'; // 'all' | 'schedules' | 'tasks'
+        let taskStatusFilter = 'all'; // 'all' | 'pending' | 'completed' | 'overdue' | 'cancelled'
+        let scheduleStatusFilter = 'all'; // 'all' | 'upcoming' | 'active' | 'past' | 'cancelled'
+        let scheduleCategoryFilter = 'all'; // 'all' | 'work' | 'personal' | 'important' | 'urgent' | 'other'
         let modalMode = 'event'; // 'event' | 'task'
-        let selectedEventColor = 'auto';
+        let selectedEventCategory = 'auto';
         let selectedTaskPriority = 'medium';
+        let editingItem = null; // null | { kind: 'event'|'task', id: string }
         let eventsStore = {};
         let tasksList = [];
         let backendAvailable = true;
@@ -358,46 +639,261 @@
 
         // DOM References
         const currentMonthTitle = document.getElementById('current-month-title');
+        const headerStatusPill = document.getElementById('header-status-pill');
+        const legendDrawer = document.getElementById('legend-drawer');
+        const legendToggleBtn = document.getElementById('legend-toggle-btn');
+        const themeToggleBtn = document.getElementById('theme-toggle-btn');
+        const themeIconSun = document.getElementById('theme-icon-sun');
+        const themeIconMoon = document.getElementById('theme-icon-moon');
         const calendarView = document.getElementById('calendar-view');
         const tasksView = document.getElementById('tasks-view');
+        const schedulesView = document.getElementById('schedules-view');
+        const agendaView = document.getElementById('agenda-view');
         const connectView = document.getElementById('connect-view');
-        const tasksListEl = document.getElementById('tasks-list');
         const calendarGrid = document.getElementById('calendar-grid');
+        const tasksListEl = document.getElementById('tasks-list');
+        const taskStatusFiltersEl = document.getElementById('task-status-filters');
+        const schedulesListEl = document.getElementById('schedules-list');
+        const scheduleStatusFiltersEl = document.getElementById('schedule-status-filters');
+        const scheduleCategoryFiltersEl = document.getElementById('schedule-category-filters');
+        const agendaListEl = document.getElementById('agenda-list');
+        const agendaDateTitle = document.getElementById('agenda-date-title');
+        const agendaDateSub = document.getElementById('agenda-date-sub');
         const navCalendarDay = document.getElementById('nav-calendar-day');
+        const navTasksDot = document.getElementById('nav-tasks-dot');
+        const navSchedulesDot = document.getElementById('nav-schedules-dot');
         const fabAddBtn = document.getElementById('fab-add-btn');
         const eventModal = document.getElementById('event-modal');
         const eventModalSheet = document.getElementById('event-modal-sheet');
         const closeModalBtn = document.getElementById('close-modal-btn');
+        const cancelEditBtn = document.getElementById('cancel-edit-btn');
         const modalDateHeading = document.getElementById('modal-date-heading');
+        const modalEditingLabel = document.getElementById('modal-editing-label');
         const modalEventsList = document.getElementById('modal-events-list');
         const modalModeSwitch = document.getElementById('modal-mode-switch');
         const modalColorPicker = document.getElementById('modal-color-picker');
         const addEventForm = document.getElementById('add-event-form');
         const newEventInput = document.getElementById('new-event-input');
         const newEventTime = document.getElementById('new-event-time');
+        const newItemDate = document.getElementById('new-item-date');
+        const newItemNotes = document.getElementById('new-item-notes');
+        const modalSubmitBtn = document.getElementById('modal-submit-btn');
         const toastMsg = document.getElementById('toast-msg');
         const fullscreenBtn = document.getElementById('fullscreen-btn');
         const fullscreenIconEnter = document.getElementById('fullscreen-icon-enter');
         const fullscreenIconExit = document.getElementById('fullscreen-icon-exit');
 
-        /**
-         * Groups flat API event objects by dateId for quick cell lookup.
-         */
+        /* ==================== Date & Classification Helpers ==================== */
+
+        function resolveIsoDate(dateStr, dateId) {
+            if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+            if (dateId && DAY_BY_ID[dateId]) return DAY_BY_ID[dateId].iso;
+            return '';
+        }
+
+        function resolveDateId(dateStr, dateId) {
+            if (dateId && DAY_BY_ID[dateId]) return dateId;
+            if (dateStr && DAY_BY_ISO[dateStr]) return DAY_BY_ISO[dateStr].id;
+            return dateId || '';
+        }
+
+        function formatShortDate(dateStr, dateId) {
+            const id = resolveDateId(dateStr, dateId);
+            if (id && DAY_BY_ID[id]) {
+                return `${DAY_BY_ID[id].month} ${DAY_BY_ID[id].day}`;
+            }
+            return dateStr || '';
+        }
+
+        function parseClockMinutes(clockStr) {
+            const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec((clockStr || '').trim());
+            if (!m) return null;
+            let hh = Number(m[1]);
+            const mm = Number(m[2] || 0);
+            const ap = (m[3] || '').toLowerCase();
+            if (mm > 59 || hh > 23) return null;
+            if (ap === 'pm' && hh < 12) hh += 12;
+            if (ap === 'am' && hh === 12) hh = 0;
+            return hh * 60 + mm;
+        }
+
+        function parseEventTimeWindow(timeStr) {
+            const raw = (timeStr || '').trim();
+            if (!raw || /all\s*day/i.test(raw)) return null;
+            const parts = raw.split(/\s*[-–to]+\s*/i);
+            const start = parseClockMinutes(parts[0]);
+            if (start === null) return null;
+            const end = parts[1] ? parseClockMinutes(parts[1]) : null;
+            return {
+                start,
+                end: end !== null && end >= start ? end : Math.min(1439, start + 60),
+            };
+        }
+
+        function inferEventCategory(title, notes = '') {
+            const text = `${title || ''} ${notes || ''}`.toLowerCase();
+            if (/\b(urgent|asap|deadline|due|exam|midterm|final|quiz|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
+                return 'urgent';
+            }
+            if (/\b(important|interview|presentation|demo|pitch|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|plan|planning|journal)\b/.test(text)) {
+                return 'important';
+            }
+            if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market|lunch|breakfast|brunch|coffee|dinner|family)\b/.test(text)) {
+                return 'personal';
+            }
+            if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
+                return 'other';
+            }
+            return 'work';
+        }
+
+        function getEventCategoryKey(ev) {
+            const raw = String(ev?.category || ev?.color || '').trim().toLowerCase();
+            if (!raw || raw === 'auto') {
+                return inferEventCategory(ev?.title, ev?.notes);
+            }
+            return LEGACY_TO_CATEGORY[raw] || inferEventCategory(ev?.title, ev?.notes);
+        }
+
+        function getTaskStatusKey(task) {
+            const explicit = String(task?.status || '').trim().toLowerCase();
+            if (explicit === 'cancelled') return 'cancelled';
+            if (task?.completed === true || explicit === 'completed') return 'completed';
+            const iso = resolveIsoDate(task?.dueDate, task?.dateId);
+            if (iso && iso < getTodayInfo().iso) return 'overdue';
+            return 'pending';
+        }
+
+        function getScheduleStatusKey(ev) {
+            if (String(ev?.status || '').trim().toLowerCase() === 'cancelled') return 'cancelled';
+            const today = getTodayInfo();
+            const iso = resolveIsoDate(ev?.date, ev?.dateId);
+            if (!iso) return 'upcoming';
+            if (iso < today.iso) return 'past';
+            if (iso > today.iso) return 'upcoming';
+            const win = parseEventTimeWindow(ev?.time);
+            if (!win) return 'active';
+            if (today.minutes < win.start) return 'upcoming';
+            if (today.minutes <= win.end) return 'active';
+            return 'past';
+        }
+
+        function isLightTheme() {
+            return document.documentElement.classList.contains('light');
+        }
+
+        function getCategoryTextColor(catToken) {
+            return isLightTheme() ? catToken.textLight : catToken.textDark;
+        }
+
+        function getTaskVisualStyle(task) {
+            const key = getTaskStatusKey(task);
+            const token = COLOR_TOKENS.taskStatus[key];
+            return {
+                ...token,
+                textCss: key === 'cancelled'
+                    ? 'var(--text-muted)'
+                    : (key === 'completed' ? 'var(--text-secondary)' : 'var(--text-primary)'),
+                strike: key === 'completed' || key === 'cancelled',
+            };
+        }
+
+        function getScheduleVisualStyle(ev) {
+            const statusKey = getScheduleStatusKey(ev);
+            const statusToken = COLOR_TOKENS.scheduleStatus[statusKey];
+            const catKey = getEventCategoryKey(ev);
+            const catToken = COLOR_TOKENS.categories[catKey];
+
+            if (statusKey === 'cancelled') {
+                return {
+                    statusKey,
+                    statusToken,
+                    catKey,
+                    catToken,
+                    pillBg: statusToken.bgTint,
+                    pillBorder: statusToken.borderTint,
+                    pillText: 'var(--text-muted)',
+                    cardBg: statusToken.bgTint,
+                    cardBorder: statusToken.borderTint,
+                    accentHex: statusToken.hex,
+                    muted: true,
+                };
+            }
+            if (statusKey === 'past') {
+                return {
+                    statusKey,
+                    statusToken,
+                    catKey,
+                    catToken,
+                    pillBg: statusToken.bgTint,
+                    pillBorder: statusToken.borderTint,
+                    pillText: 'var(--text-secondary)',
+                    cardBg: statusToken.bgTint,
+                    cardBorder: statusToken.borderTint,
+                    accentHex: statusToken.hex,
+                    muted: true,
+                };
+            }
+            if (statusKey === 'active') {
+                return {
+                    statusKey,
+                    statusToken,
+                    catKey,
+                    catToken,
+                    pillBg: statusToken.bgTint,
+                    pillBorder: statusToken.borderTint,
+                    pillText: isLightTheme() ? '#0E7490' : '#67E8F9',
+                    cardBg: statusToken.bgTint,
+                    cardBorder: statusToken.borderTint,
+                    accentHex: statusToken.hex,
+                    muted: false,
+                };
+            }
+            // Upcoming: retains category colour + indigo status token
+            return {
+                statusKey,
+                statusToken,
+                catKey,
+                catToken,
+                pillBg: catToken.bgTint,
+                pillBorder: catToken.borderTint,
+                pillText: getCategoryTextColor(catToken),
+                cardBg: catToken.bgTint,
+                cardBorder: catToken.borderTint,
+                accentHex: catToken.hex,
+                muted: false,
+            };
+        }
+
+        /* ==================== Persistence & Live Sync ==================== */
+
         function applyStateFromArrays(events, tasks) {
             const grouped = {};
-            for (const ev of events || []) {
-                const key = ev.dateId || 'dec-10';
+            const flatEvents = Array.isArray(events) ? events : [];
+            for (const ev of flatEvents) {
+                const key = resolveDateId(ev.date, ev.dateId) || 'dec-11';
                 if (!grouped[key]) grouped[key] = [];
-                grouped[key].push(ev);
+                grouped[key].push({
+                    ...ev,
+                    dateId: key,
+                    date: resolveIsoDate(ev.date, key),
+                    category: getEventCategoryKey(ev),
+                    status: ev.status === 'cancelled' ? 'cancelled' : 'active',
+                });
             }
             eventsStore = grouped;
-            tasksList = Array.isArray(tasks) ? tasks : [];
+            tasksList = (Array.isArray(tasks) ? tasks : []).map((t) => {
+                const key = resolveDateId(t.dueDate, t.dateId);
+                return {
+                    ...t,
+                    dateId: key,
+                    dueDate: resolveIsoDate(t.dueDate, key),
+                    status: t.status === 'cancelled' ? 'cancelled' : (t.completed ? 'completed' : 'pending'),
+                    completed: Boolean(t.completed) && t.status !== 'cancelled',
+                };
+            });
             saveLocalFallback();
-            renderCalendar();
-            renderTasks();
-            if (!eventModal.classList.contains('hidden')) {
-                renderModalEvents(selectedDateId);
-            }
+            renderAllViews();
         }
 
         function saveLocalFallback() {
@@ -440,67 +936,85 @@
                         applyStateFromArrays(data.events, data.tasks);
                     } catch {}
                 });
-                es.onerror = () => {
-                    // EventSource reconnects automatically; periodic poll covers static fallback
-                };
+                es.onerror = () => {};
             } catch {}
         }
 
-        function inferEventColor(title, notes = '') {
-            const text = `${title || ''} ${notes || ''}`.toLowerCase();
-            if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
-                return 'red';
-            }
-            if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
-                return 'green';
-            }
-            if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
-                return 'purple';
-            }
-            if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
-                return 'yellow';
-            }
-            return 'blue';
-        }
-
-        function getEventStyle(evOrColor) {
-            if (evOrColor && typeof evOrColor === 'object') {
-                const raw = (evOrColor.color || '').toLowerCase();
-                const resolved = (!raw || raw === 'auto')
-                    ? inferEventColor(evOrColor.title, evOrColor.notes)
-                    : raw;
-                return EVENT_STYLES[resolved] || EVENT_STYLES.blue;
-            }
-            return EVENT_STYLES[evOrColor] || EVENT_STYLES.blue;
-        }
-
-        function getTaskStyle(task) {
-            if (task.completed) return TASK_STYLES.completed;
-            return TASK_STYLES[task.priority] || TASK_STYLES.medium;
-        }
+        /* ==================== Rendering ==================== */
 
         function getTasksForDate(dateId) {
+            const order = { overdue: 0, pending: 1, completed: 2, cancelled: 3 };
             return tasksList
                 .filter((t) => t.dateId === dateId)
-                .sort((a, b) => Number(a.completed) - Number(b.completed));
+                .sort((a, b) => (order[getTaskStatusKey(a)] ?? 9) - (order[getTaskStatusKey(b)] ?? 9));
         }
 
-        /**
-         * Renders the 35-cell calendar grid matching TickTick Android dark mode:
-         * - Crisp 1:1 circular date badge (never squishes when stacking items)
-         * - Individual stacked Schedule & Task pills with color coding + "+N" overflow
-         */
+        function getAllEventsFlat() {
+            return Object.values(eventsStore).flat().sort((a, b) => {
+                const da = resolveIsoDate(a.date, a.dateId);
+                const db = resolveIsoDate(b.date, b.dateId);
+                return da.localeCompare(db);
+            });
+        }
+
+        function updateStatusIndicators() {
+            const overdueCount = tasksList.filter((t) => getTaskStatusKey(t) === 'overdue').length;
+            const pendingCount = tasksList.filter((t) => getTaskStatusKey(t) === 'pending').length;
+            const activeEventCount = getAllEventsFlat().filter((e) => getScheduleStatusKey(e) === 'active').length;
+
+            if (overdueCount > 0) {
+                navTasksDot.style.backgroundColor = COLOR_TOKENS.taskStatus.overdue.hex;
+                navTasksDot.classList.remove('hidden');
+            } else if (pendingCount > 0) {
+                navTasksDot.style.backgroundColor = COLOR_TOKENS.taskStatus.pending.hex;
+                navTasksDot.classList.remove('hidden');
+            } else {
+                navTasksDot.classList.add('hidden');
+            }
+
+            if (activeEventCount > 0) {
+                navSchedulesDot.style.backgroundColor = COLOR_TOKENS.scheduleStatus.active.hex;
+                navSchedulesDot.classList.remove('hidden');
+            } else {
+                navSchedulesDot.classList.add('hidden');
+            }
+
+            if (activeTab === 'calendar' && activeEventCount > 0) {
+                headerStatusPill.textContent = `${activeEventCount} live`;
+                headerStatusPill.style.backgroundColor = COLOR_TOKENS.scheduleStatus.active.bgTint;
+                headerStatusPill.style.color = COLOR_TOKENS.scheduleStatus.active.hex;
+                headerStatusPill.classList.remove('hidden');
+            } else if (activeTab === 'tasks' && overdueCount > 0) {
+                headerStatusPill.textContent = `${overdueCount} overdue`;
+                headerStatusPill.style.backgroundColor = COLOR_TOKENS.taskStatus.overdue.bgTint;
+                headerStatusPill.style.color = COLOR_TOKENS.taskStatus.overdue.hex;
+                headerStatusPill.classList.remove('hidden');
+            } else {
+                headerStatusPill.classList.add('hidden');
+            }
+        }
+
+        function renderCalendarFilterBar() {
+            document.querySelectorAll('.cal-filter-btn').forEach((btn) => {
+                const active = btn.dataset.filter === calendarFilter;
+                btn.style.backgroundColor = active ? 'var(--accent-primary)' : 'transparent';
+                btn.style.color = active ? '#FFFFFF' : 'var(--text-secondary)';
+            });
+        }
+
         function renderCalendar() {
+            renderCalendarFilterBar();
             calendarGrid.innerHTML = '';
-            const gridHeight = calendarGrid.clientHeight || 560;
+            const todayId = getTodayInfo().id;
+            const gridHeight = calendarGrid.clientHeight || 520;
             const rowHeight = gridHeight / 5;
             const maxChips = Math.max(2, Math.floor((rowHeight - 36) / 17));
 
             calendarDays.forEach((item) => {
                 const isSelected = item.id === selectedDateId;
-                const isToday = item.id === TODAY_ID;
-                const dayEvents = eventsStore[item.id] || [];
-                const dayTasks = getTasksForDate(item.id);
+                const isToday = item.id === todayId;
+                const dayEvents = calendarFilter === 'tasks' ? [] : (eventsStore[item.id] || []);
+                const dayTasks = calendarFilter === 'schedules' ? [] : getTasksForDate(item.id);
 
                 const cell = document.createElement('button');
                 cell.type = 'button';
@@ -508,23 +1022,22 @@
                 cell.setAttribute('aria-label', `${item.month} ${item.day}`);
 
                 const circle = document.createElement('div');
-                let circleClasses = 'w-[30px] h-[30px] shrink-0 aspect-square rounded-full flex items-center justify-center text-[14px] leading-none tabular-nums font-medium transition-colors duration-150 ';
+                let circleClasses = 'w-[30px] h-[30px] shrink-0 aspect-square rounded-full flex items-center justify-center text-[13.5px] leading-none tabular-nums font-medium transition-colors duration-150 ';
 
                 if (isSelected) {
                     circleClasses += 'bg-accentBlue text-white';
                 } else if (isToday) {
-                    circleClasses += 'text-accentBlue ring-[1.5px] ring-inset ring-accentBlue/80 group-hover:bg-white/10';
+                    circleClasses += 'text-accentBlue ring-[1.5px] ring-inset ring-accentBlue/80 group-hover:bg-elevated';
                 } else if (item.isCurrentMonth) {
-                    circleClasses += 'text-[#F1F1F1] group-hover:bg-white/10';
+                    circleClasses += 'text-primaryText group-hover:bg-elevated';
                 } else {
-                    circleClasses += 'text-[#626262] group-hover:bg-white/5';
+                    circleClasses += 'text-mutedText group-hover:bg-elevated/60';
                 }
 
                 circle.className = circleClasses;
                 circle.textContent = item.day;
                 cell.appendChild(circle);
 
-                // Combine schedules and due tasks for this date and render individually
                 const combined = [
                     ...dayEvents.map((ev) => ({ kind: 'event', data: ev })),
                     ...dayTasks.map((tsk) => ({ kind: 'task', data: tsk })),
@@ -540,21 +1053,45 @@
                     for (let i = 0; i < visibleCount; i++) {
                         const entry = combined[i];
                         const pill = document.createElement('div');
+
                         if (entry.kind === 'event') {
-                            const style = getEventStyle(entry.data);
-                            pill.className = `h-[15px] w-full text-left px-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
-                            pill.textContent = entry.data.title;
+                            const st = getScheduleVisualStyle(entry.data);
+                            pill.className = 'h-[15px] w-full text-left px-1 rounded-[4px] text-[9.5px] font-medium leading-[13px] tracking-tight truncate flex items-center gap-1 border';
+                            pill.style.backgroundColor = st.pillBg;
+                            pill.style.borderColor = st.pillBorder;
+                            pill.style.color = st.pillText;
+                            const icon = document.createElement('span');
+                            icon.className = 'shrink-0 text-[8px]';
+                            icon.style.color = st.accentHex;
+                            icon.textContent = st.statusToken.symbol;
+                            const txt = document.createElement('span');
+                            txt.className = 'truncate';
+                            txt.textContent = entry.data.title;
+                            pill.appendChild(icon);
+                            pill.appendChild(txt);
                         } else {
-                            const style = getTaskStyle(entry.data);
-                            pill.className = `h-[15px] w-full text-left pl-1 pr-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
-                            pill.textContent = entry.data.title;
+                            const st = getTaskVisualStyle(entry.data);
+                            pill.className = 'h-[15px] w-full text-left pl-1 pr-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate flex items-center gap-1';
+                            pill.style.backgroundColor = st.pillBg;
+                            pill.style.borderLeft = `2px solid ${st.hex}`;
+                            pill.style.color = st.textCss;
+                            const icon = document.createElement('span');
+                            icon.className = 'shrink-0 text-[8.5px] font-bold';
+                            icon.style.color = st.hex;
+                            icon.textContent = st.symbol;
+                            const txt = document.createElement('span');
+                            txt.className = `truncate ${st.strike ? 'line-through' : ''}`;
+                            txt.textContent = entry.data.title;
+                            pill.appendChild(icon);
+                            pill.appendChild(txt);
                         }
+
                         stack.appendChild(pill);
                     }
 
                     if (hasOverflow) {
                         const moreBadge = document.createElement('div');
-                        moreBadge.className = 'h-[14px] w-full text-left px-1 rounded-[3px] bg-[#141414] text-[#848484] text-[9px] leading-[14px] font-medium';
+                        moreBadge.className = 'h-[14px] w-full text-left px-1 rounded-[3px] bg-surface text-secondaryText text-[9px] leading-[14px] font-medium';
                         moreBadge.textContent = `+${combined.length - visibleCount}`;
                         stack.appendChild(moreBadge);
                     }
@@ -576,83 +1113,326 @@
             });
         }
 
+        function createTaskCardElement(task, compact = false) {
+            const st = getTaskVisualStyle(task);
+            const card = document.createElement('div');
+            card.className = `border rounded-2xl transition-colors duration-150 ${compact ? 'px-3 py-2.5' : 'px-3.5 py-3'}`;
+            card.style.backgroundColor = 'var(--bg-surface)';
+            card.style.borderColor = st.borderTint;
+            card.style.borderLeftWidth = '3px';
+            card.style.borderLeftColor = st.hex;
+
+            const dueLabel = task.dueDate
+                ? `<span class="text-[11px] text-secondaryText">${escapeHtml(formatShortDate(task.dueDate, task.dateId))}</span>`
+                : '';
+            const notesHtml = task.notes
+                ? `<div class="text-[11px] text-secondaryText truncate mt-0.5">${escapeHtml(task.notes)}</div>`
+                : '';
+
+            const isCancelled = st.key === 'cancelled';
+            const isCompleted = st.key === 'completed';
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2.5">
+                    <button type="button" class="toggle-task-btn flex items-start gap-3 flex-1 text-left min-w-0">
+                        <span class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 text-[11px] font-bold transition-colors duration-150"
+                              style="border-color: ${st.hex}; background-color: ${isCompleted ? st.hex : (st.key === 'overdue' ? st.bgTint : 'transparent')}; color: ${isCompleted ? '#080B12' : st.hex};">
+                            ${isCompleted ? '✓' : (st.key === 'overdue' ? '!' : (isCancelled ? '✕' : ''))}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-medium break-words ${st.strike ? 'line-through' : ''}" style="color: ${st.textCss};">${escapeHtml(task.title)}</span>
+                            </div>
+                            <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+                                      style="background-color: ${st.bgTint}; color: ${st.hex};">
+                                    <span>${st.symbol}</span><span>${st.label}</span>
+                                </span>
+                                ${dueLabel}
+                            </div>
+                            ${notesHtml}
+                        </div>
+                    </button>
+                    <div class="flex items-center gap-1 shrink-0 text-[11px]">
+                        <button type="button" class="edit-task-btn px-1.5 py-1 rounded-lg text-secondaryText hover:text-primaryText hover:bg-elevated">Edit</button>
+                        <button type="button" class="cancel-task-btn px-1.5 py-1 rounded-lg text-secondaryText hover:text-primaryText hover:bg-elevated">${isCancelled ? 'Restore' : 'Cancel'}</button>
+                        <button type="button" class="delete-task-btn px-1.5 py-1 rounded-lg text-mutedText hover:text-[#FB7185] hover:bg-elevated">Del</button>
+                    </div>
+                </div>
+            `;
+
+            card.querySelector('.toggle-task-btn').addEventListener('click', () => toggleTaskItem(task));
+            card.querySelector('.edit-task-btn').addEventListener('click', () => openEditTask(task));
+            card.querySelector('.cancel-task-btn').addEventListener('click', () => toggleCancelTask(task));
+            card.querySelector('.delete-task-btn').addEventListener('click', () => deleteTaskItem(task.id));
+            return card;
+        }
+
+        function createScheduleCardElement(ev, compact = false) {
+            const st = getScheduleVisualStyle(ev);
+            const card = document.createElement('div');
+            card.className = `border rounded-2xl transition-colors duration-150 ${compact ? 'px-3 py-2.5' : 'px-3.5 py-3'}`;
+            card.style.backgroundColor = st.statusKey === 'active' ? st.cardBg : 'var(--bg-surface)';
+            card.style.borderColor = st.cardBorder;
+
+            const isCancelled = st.statusKey === 'cancelled';
+            const dateLabel = formatShortDate(ev.date, ev.dateId);
+            const timeLabel = ev.time ? `<span class="text-[11px] font-medium" style="color: ${st.muted ? 'var(--text-muted)' : 'var(--text-secondary)'};">${escapeHtml(ev.time)}</span>` : '';
+            const notesHtml = ev.notes
+                ? `<div class="text-[11px] text-secondaryText truncate mt-0.5">${escapeHtml(ev.notes)}</div>`
+                : '';
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                        <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${st.accentHex};"></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm font-medium break-words" style="color: ${st.muted ? 'var(--text-muted)' : 'var(--text-primary)'};">${escapeHtml(ev.title)}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+                                      style="background-color: ${st.statusToken.bgTint}; color: ${st.statusToken.hex};">
+                                    <span>${st.statusToken.symbol}</span><span>${st.statusToken.label}</span>
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md"
+                                      style="background-color: ${st.catToken.bgTint}; color: ${getCategoryTextColor(st.catToken)};">
+                                    <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${st.catToken.hex};"></span>
+                                    <span>${st.catToken.label}</span>
+                                </span>
+                                ${dateLabel ? `<span class="text-[11px] text-secondaryText">${escapeHtml(dateLabel)}</span>` : ''}
+                                ${timeLabel}
+                            </div>
+                            ${notesHtml}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 text-[11px]">
+                        <button type="button" class="edit-ev-btn px-1.5 py-1 rounded-lg text-secondaryText hover:text-primaryText hover:bg-elevated">Edit</button>
+                        <button type="button" class="cancel-ev-btn px-1.5 py-1 rounded-lg text-secondaryText hover:text-primaryText hover:bg-elevated">${isCancelled ? 'Restore' : 'Cancel'}</button>
+                        <button type="button" class="delete-ev-btn px-1.5 py-1 rounded-lg text-mutedText hover:text-[#FB7185] hover:bg-elevated">Del</button>
+                    </div>
+                </div>
+            `;
+
+            card.querySelector('.edit-ev-btn').addEventListener('click', () => openEditEvent(ev));
+            card.querySelector('.cancel-ev-btn').addEventListener('click', () => toggleCancelEvent(ev));
+            card.querySelector('.delete-ev-btn').addEventListener('click', () => deleteEventItem(ev.dateId, ev.id));
+            return card;
+        }
+
         function renderTasks() {
+            const counts = { all: tasksList.length, pending: 0, completed: 0, overdue: 0, cancelled: 0 };
+            tasksList.forEach((t) => { counts[getTaskStatusKey(t)] += 1; });
+
+            taskStatusFiltersEl.innerHTML = '';
+            const filterDefs = [
+                { key: 'all', label: 'All', hex: 'var(--accent-primary)' },
+                { key: 'pending', label: 'Pending', hex: COLOR_TOKENS.taskStatus.pending.hex },
+                { key: 'overdue', label: 'Overdue', hex: COLOR_TOKENS.taskStatus.overdue.hex },
+                { key: 'completed', label: 'Completed', hex: COLOR_TOKENS.taskStatus.completed.hex },
+                { key: 'cancelled', label: 'Cancelled', hex: COLOR_TOKENS.taskStatus.cancelled.hex },
+            ];
+            filterDefs.forEach((f) => {
+                const active = taskStatusFilter === f.key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors inline-flex items-center gap-1.5';
+                btn.style.backgroundColor = active ? 'var(--bg-elevated)' : 'var(--bg-surface)';
+                btn.style.borderColor = active ? f.hex : 'var(--border-subtle)';
+                btn.style.color = active ? 'var(--text-primary)' : 'var(--text-secondary)';
+                btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${f.hex};"></span><span>${f.label} (${counts[f.key]})</span>`;
+                btn.addEventListener('click', () => {
+                    taskStatusFilter = f.key;
+                    renderTasks();
+                });
+                taskStatusFiltersEl.appendChild(btn);
+            });
+
             tasksListEl.innerHTML = '';
-            if (tasksList.length === 0) {
+            const order = { overdue: 0, pending: 1, completed: 2, cancelled: 3 };
+            const filtered = tasksList
+                .filter((t) => taskStatusFilter === 'all' || getTaskStatusKey(t) === taskStatusFilter)
+                .sort((a, b) => (order[getTaskStatusKey(a)] ?? 9) - (order[getTaskStatusKey(b)] ?? 9));
+
+            if (filtered.length === 0) {
                 tasksListEl.innerHTML = `
-                    <div class="text-center py-14 text-[#636363] text-sm">
-                        No tasks yet. Tap + or ask ChatGPT to add one.
+                    <div class="text-center py-14 text-mutedText text-sm">
+                        No matching tasks. Tap + or ask ChatGPT to add one.
                     </div>
                 `;
                 return;
             }
 
-            const sorted = [...tasksList].sort((a, b) => Number(a.completed) - Number(b.completed));
-            sorted.forEach((task) => {
-                const style = getTaskStyle(task);
-                const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-3 rounded-2xl transition-colors ${style.card}`;
-                const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
-                const titleClass = task.completed ? 'line-through text-[#636363]' : 'text-[#F1F1F1]';
-                const dueLabel = task.dueDate
-                    ? `<span class="text-[11px] text-[#8E96AB] ml-2 shrink-0">${escapeHtml(task.dueDate)}</span>`
-                    : '';
-
-                row.innerHTML = `
-                    <button type="button" class="toggle-task-btn flex items-center gap-3 flex-1 text-left min-w-0">
-                        <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${checkboxClass}">
-                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                        </span>
-                        <span class="text-sm font-medium truncate ${titleClass}">${escapeHtml(task.title)}</span>
-                        ${dueLabel}
-                    </button>
-                    <button type="button" class="delete-task-btn text-xs text-gray-500 hover:text-red-400 px-2 py-1 shrink-0">Remove</button>
-                `;
-
-                row.querySelector('.toggle-task-btn').addEventListener('click', () => toggleTaskItem(task));
-                row.querySelector('.delete-task-btn').addEventListener('click', () => deleteTaskItem(task.id));
-                tasksListEl.appendChild(row);
-            });
+            filtered.forEach((task) => tasksListEl.appendChild(createTaskCardElement(task)));
         }
+
+        function renderSchedules() {
+            const allEvents = getAllEventsFlat();
+            scheduleStatusFiltersEl.innerHTML = '';
+            const statusDefs = [
+                { key: 'all', label: 'All', hex: 'var(--accent-primary)' },
+                { key: 'active', label: 'Now', hex: COLOR_TOKENS.scheduleStatus.active.hex },
+                { key: 'upcoming', label: 'Upcoming', hex: COLOR_TOKENS.scheduleStatus.upcoming.hex },
+                { key: 'past', label: 'Past', hex: COLOR_TOKENS.scheduleStatus.past.hex },
+                { key: 'cancelled', label: 'Cancelled', hex: COLOR_TOKENS.scheduleStatus.cancelled.hex },
+            ];
+            statusDefs.forEach((f) => {
+                const active = scheduleStatusFilter === f.key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors inline-flex items-center gap-1.5';
+                btn.style.backgroundColor = active ? 'var(--bg-elevated)' : 'var(--bg-surface)';
+                btn.style.borderColor = active ? f.hex : 'var(--border-subtle)';
+                btn.style.color = active ? 'var(--text-primary)' : 'var(--text-secondary)';
+                btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${f.hex};"></span><span>${f.label}</span>`;
+                btn.addEventListener('click', () => {
+                    scheduleStatusFilter = f.key;
+                    renderSchedules();
+                });
+                scheduleStatusFiltersEl.appendChild(btn);
+            });
+
+            scheduleCategoryFiltersEl.innerHTML = '';
+            const catDefs = [
+                { key: 'all', label: 'All Categories', hex: 'var(--text-secondary)' },
+                ...Object.values(COLOR_TOKENS.categories),
+            ];
+            catDefs.forEach((c) => {
+                const active = scheduleCategoryFilter === c.key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'shrink-0 px-2 py-0.5 rounded-md text-[10.5px] font-medium border transition-colors inline-flex items-center gap-1';
+                btn.style.backgroundColor = active ? 'var(--bg-elevated)' : 'transparent';
+                btn.style.borderColor = active ? c.hex : 'var(--border-subtle)';
+                btn.style.color = active ? 'var(--text-primary)' : 'var(--text-secondary)';
+                btn.innerHTML = c.key === 'all'
+                    ? c.label
+                    : `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${c.hex};"></span><span>${c.label}</span>`;
+                btn.addEventListener('click', () => {
+                    scheduleCategoryFilter = c.key;
+                    renderSchedules();
+                });
+                scheduleCategoryFiltersEl.appendChild(btn);
+            });
+
+            schedulesListEl.innerHTML = '';
+            const filtered = allEvents.filter((ev) => {
+                const stOk = scheduleStatusFilter === 'all' || getScheduleStatusKey(ev) === scheduleStatusFilter;
+                const catOk = scheduleCategoryFilter === 'all' || getEventCategoryKey(ev) === scheduleCategoryFilter;
+                return stOk && catOk;
+            });
+
+            if (filtered.length === 0) {
+                schedulesListEl.innerHTML = `
+                    <div class="text-center py-14 text-mutedText text-sm">
+                        No matching schedules. Tap + or ask ChatGPT to schedule one.
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach((ev) => schedulesListEl.appendChild(createScheduleCardElement(ev)));
+        }
+
+        function renderAgenda() {
+            const dayObj = DAY_BY_ID[selectedDateId] || DAY_BY_ID['dec-11'];
+            const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const idx = calendarDays.findIndex((d) => d.id === dayObj.id);
+            const weekdayName = weekdays[(idx >= 0 ? idx : 0) % 7];
+            agendaDateTitle.textContent = `${weekdayName}, ${dayObj.month} ${dayObj.day}`;
+            agendaDateSub.textContent = dayObj.id === getTodayInfo().id ? 'Today — Daily Agenda' : 'Daily Agenda';
+
+            const dayEvents = eventsStore[dayObj.id] || [];
+            const dayTasks = getTasksForDate(dayObj.id);
+            agendaListEl.innerHTML = '';
+
+            const secSchedules = document.createElement('div');
+            secSchedules.className = 'space-y-2';
+            secSchedules.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wider text-secondaryText flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#818CF8]"></span>Schedules (${dayEvents.length})</div>`;
+            if (dayEvents.length === 0) {
+                secSchedules.innerHTML += `<div class="text-xs text-mutedText py-3 bg-surface rounded-xl px-3 border app-border">No scheduled events for this day.</div>`;
+            } else {
+                dayEvents.forEach((ev) => secSchedules.appendChild(createScheduleCardElement(ev)));
+            }
+
+            const secTasks = document.createElement('div');
+            secTasks.className = 'space-y-2';
+            secTasks.innerHTML = `<div class="text-[11px] font-semibold uppercase tracking-wider text-secondaryText flex items-center gap-1.5"><span class="w-2 h-2 rounded-[2px] bg-[#60A5FA]"></span>Tasks Due (${dayTasks.length})</div>`;
+            if (dayTasks.length === 0) {
+                secTasks.innerHTML += `<div class="text-xs text-mutedText py-3 bg-surface rounded-xl px-3 border app-border">No tasks due on this day.</div>`;
+            } else {
+                dayTasks.forEach((task) => secTasks.appendChild(createTaskCardElement(task)));
+            }
+
+            agendaListEl.appendChild(secSchedules);
+            agendaListEl.appendChild(secTasks);
+        }
+
+        function renderAllViews() {
+            updateStatusIndicators();
+            renderCalendar();
+            renderTasks();
+            renderSchedules();
+            renderAgenda();
+            if (!eventModal.classList.contains('hidden')) {
+                renderModalEvents(selectedDateId);
+            }
+        }
+
+        /* ==================== Modal & Pickers ==================== */
 
         function renderModalColorPicker() {
             modalColorPicker.innerHTML = '';
             if (modalMode === 'event') {
-                const autoColor = inferEventColor(newEventInput.value);
-                const autoStyle = EVENT_STYLES[autoColor] || EVENT_STYLES.blue;
+                const autoCatKey = inferEventCategory(newEventInput.value, newItemNotes.value);
+                const autoCat = COLOR_TOKENS.categories[autoCatKey];
                 const autoBtn = document.createElement('button');
                 autoBtn.type = 'button';
-                autoBtn.title = `Auto (${autoStyle.label})`;
-                const autoActive = selectedEventColor === 'auto';
-                autoBtn.className = `px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${autoActive ? `${autoStyle.card} text-white` : 'border-white/10 text-gray-400 hover:text-white'}`;
-                autoBtn.innerHTML = `<span class="inline-block w-1.5 h-1.5 rounded-full ${autoStyle.dot} mr-1"></span>Auto`;
+                autoBtn.title = `Auto (${autoCat.label})`;
+                const autoActive = selectedEventCategory === 'auto';
+                autoBtn.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors inline-flex items-center gap-1';
+                autoBtn.style.backgroundColor = autoActive ? autoCat.bgTint : 'transparent';
+                autoBtn.style.borderColor = autoActive ? autoCat.hex : 'var(--border-subtle)';
+                autoBtn.style.color = autoActive ? 'var(--text-primary)' : 'var(--text-secondary)';
+                autoBtn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${autoCat.hex};"></span>Auto`;
                 autoBtn.addEventListener('click', () => {
-                    selectedEventColor = 'auto';
+                    selectedEventCategory = 'auto';
                     renderModalColorPicker();
                 });
                 modalColorPicker.appendChild(autoBtn);
 
-                Object.entries(EVENT_STYLES).forEach(([key, st]) => {
+                Object.values(COLOR_TOKENS.categories).forEach((cat) => {
+                    const active = selectedEventCategory === cat.key;
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.title = st.label;
-                    btn.className = `w-4 h-4 rounded-full ${st.swatch} transition-transform ${selectedEventColor === key ? 'ring-2 ring-white ring-offset-2 ring-offset-[#141414] scale-110' : 'opacity-65 hover:opacity-100'}`;
+                    btn.title = cat.label;
+                    btn.className = `px-2 py-0.5 rounded-md text-[10.5px] font-medium border transition-colors inline-flex items-center gap-1`;
+                    btn.style.backgroundColor = active ? cat.bgTint : 'transparent';
+                    btn.style.borderColor = active ? cat.hex : 'var(--border-subtle)';
+                    btn.style.color = active ? 'var(--text-primary)' : 'var(--text-secondary)';
+                    btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${cat.hex};"></span>${cat.label}`;
                     btn.addEventListener('click', () => {
-                        selectedEventColor = key;
+                        selectedEventCategory = cat.key;
                         renderModalColorPicker();
                     });
                     modalColorPicker.appendChild(btn);
                 });
             } else {
+                const prioColors = {
+                    low: COLOR_TOKENS.taskStatus.pending.hex,
+                    medium: COLOR_TOKENS.categories.important.hex,
+                    high: COLOR_TOKENS.taskStatus.overdue.hex,
+                };
                 ['low', 'medium', 'high'].forEach((prio) => {
-                    const st = TASK_STYLES[prio];
+                    const active = selectedTaskPriority === prio;
+                    const hex = prioColors[prio];
                     const btn = document.createElement('button');
                     btn.type = 'button';
-                    const active = selectedTaskPriority === prio;
-                    btn.className = `px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${active ? `${st.card} text-white` : 'border-white/10 text-gray-400 hover:text-white'}`;
-                    btn.innerHTML = `<span class="inline-block w-1.5 h-1.5 rounded-full ${st.dot} mr-1"></span>${st.label}`;
+                    btn.className = 'px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors inline-flex items-center gap-1 capitalize';
+                    btn.style.backgroundColor = active ? 'var(--bg-elevated)' : 'transparent';
+                    btn.style.borderColor = active ? hex : 'var(--border-subtle)';
+                    btn.style.color = active ? 'var(--text-primary)' : 'var(--text-secondary)';
+                    btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${hex};"></span>${prio}`;
                     btn.addEventListener('click', () => {
                         selectedTaskPriority = prio;
                         renderModalColorPicker();
@@ -666,51 +1446,40 @@
             modalMode = mode;
             modalModeSwitch.querySelectorAll('.mode-pill').forEach((btn) => {
                 const active = btn.dataset.mode === mode;
-                btn.classList.toggle('bg-accentBlue', active);
-                btn.classList.toggle('text-white', active);
-                btn.classList.toggle('text-gray-400', !active);
+                btn.style.backgroundColor = active ? 'var(--accent-primary)' : 'transparent';
+                btn.style.color = active ? '#FFFFFF' : 'var(--text-secondary)';
             });
             if (mode === 'task') {
-                newEventInput.placeholder = activeTab === 'tasks' ? 'Add task...' : 'Add task for this day...';
+                newEventInput.placeholder = activeTab === 'tasks' && !editingItem ? 'Add task...' : 'Task title...';
                 newEventTime.classList.add('hidden');
+                newItemDate.classList.remove('hidden');
+                if (!editingItem) {
+                    const dayObj = DAY_BY_ID[selectedDateId];
+                    newItemDate.value = activeTab === 'tasks' ? '' : (dayObj ? dayObj.iso : '');
+                }
             } else {
-                newEventInput.placeholder = 'Add schedule...';
+                newEventInput.placeholder = 'Schedule title...';
                 newEventTime.classList.remove('hidden');
+                newItemDate.classList.toggle('hidden', !editingItem);
             }
             renderModalColorPicker();
         }
 
-        function switchTab(tab) {
-            activeTab = tab;
-            document.querySelectorAll('.nav-tab').forEach((btn) => {
-                const isThis = btn.dataset.tab === tab;
-                btn.classList.toggle('text-accentBlue', isThis);
-                btn.classList.toggle('text-[#505050]', !isThis);
-            });
-
-            calendarView.classList.toggle('hidden', tab !== 'calendar');
-            calendarView.classList.toggle('flex', tab === 'calendar');
-            tasksView.classList.toggle('hidden', tab !== 'tasks');
-            tasksView.classList.toggle('flex', tab === 'tasks');
-            connectView.classList.toggle('hidden', tab !== 'more');
-            connectView.classList.toggle('flex', tab === 'more');
-
-            fabAddBtn.classList.toggle('hidden', tab === 'more');
-
-            if (tab === 'calendar') {
-                currentMonthTitle.textContent = 'December';
-                renderCalendar();
-            } else if (tab === 'tasks') {
-                currentMonthTitle.textContent = 'Tasks';
-            } else if (tab === 'more') {
-                currentMonthTitle.textContent = 'Connect';
-            }
+        function clearEditingState() {
+            editingItem = null;
+            modalEditingLabel.classList.add('hidden');
+            cancelEditBtn.classList.add('hidden');
+            modalModeSwitch.classList.remove('hidden');
+            modalSubmitBtn.textContent = 'Add';
+            newEventInput.value = '';
+            newEventTime.value = '';
+            newItemNotes.value = '';
+            selectedEventCategory = 'auto';
         }
 
-        /**
-         * Opens the bottom sheet modal for the currently selected date or task creation
-         */
         function openEventModal(dateObj) {
+            clearEditingState();
+            const dayObj = dateObj || DAY_BY_ID[selectedDateId] || DAY_BY_ID['dec-11'];
             if (activeTab === 'tasks') {
                 modalDateHeading.textContent = 'New Task';
                 modalEventsList.innerHTML = '';
@@ -718,12 +1487,12 @@
                 setModalMode('task');
             } else {
                 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-                const idx = calendarDays.findIndex((d) => d.id === dateObj.id);
+                const idx = calendarDays.findIndex((d) => d.id === dayObj.id);
                 const weekdayName = weekdays[(idx >= 0 ? idx : 0) % 7];
-                modalDateHeading.textContent = `${weekdayName}, ${dateObj.month} ${dateObj.day}`;
+                modalDateHeading.textContent = `${weekdayName}, ${dayObj.month} ${dayObj.day}`;
                 modalModeSwitch.classList.remove('hidden');
-                setModalMode('event');
-                renderModalEvents(dateObj.id);
+                setModalMode(activeTab === 'schedules' ? 'event' : 'event');
+                renderModalEvents(dayObj.id);
             }
 
             eventModal.classList.remove('hidden');
@@ -733,7 +1502,58 @@
             });
         }
 
+        function openEditEvent(ev) {
+            editingItem = { kind: 'event', id: ev.id };
+            const dateId = resolveDateId(ev.date, ev.dateId) || selectedDateId;
+            selectedDateId = dateId;
+            const dayObj = DAY_BY_ID[dateId] || DAY_BY_ID['dec-11'];
+            modalDateHeading.textContent = `${dayObj.month} ${dayObj.day}`;
+            modalEditingLabel.textContent = 'Editing schedule';
+            modalEditingLabel.classList.remove('hidden');
+            cancelEditBtn.classList.remove('hidden');
+            modalModeSwitch.classList.add('hidden');
+            selectedEventCategory = getEventCategoryKey(ev);
+            setModalMode('event');
+            newEventInput.value = ev.title || '';
+            newEventTime.value = ev.time || '';
+            newItemDate.value = resolveIsoDate(ev.date, ev.dateId);
+            newItemDate.classList.remove('hidden');
+            newItemNotes.value = ev.notes || '';
+            modalSubmitBtn.textContent = 'Save';
+            renderModalEvents(dateId);
+
+            eventModal.classList.remove('hidden');
+            eventModal.classList.add('flex');
+            requestAnimationFrame(() => {
+                eventModalSheet.classList.remove('translate-y-full');
+            });
+        }
+
+        function openEditTask(task) {
+            editingItem = { kind: 'task', id: task.id };
+            modalDateHeading.textContent = 'Edit Task';
+            modalEditingLabel.textContent = 'Editing task';
+            modalEditingLabel.classList.remove('hidden');
+            cancelEditBtn.classList.remove('hidden');
+            modalModeSwitch.classList.add('hidden');
+            selectedTaskPriority = task.priority || 'medium';
+            setModalMode('task');
+            newEventInput.value = task.title || '';
+            newItemDate.value = resolveIsoDate(task.dueDate, task.dateId);
+            newItemNotes.value = task.notes || '';
+            modalSubmitBtn.textContent = 'Save';
+            if (task.dateId) renderModalEvents(task.dateId);
+            else modalEventsList.innerHTML = '';
+
+            eventModal.classList.remove('hidden');
+            eventModal.classList.add('flex');
+            requestAnimationFrame(() => {
+                eventModalSheet.classList.remove('translate-y-full');
+            });
+        }
+
         function closeEventModal() {
+            clearEditingState();
             eventModalSheet.classList.add('translate-y-full');
             setTimeout(() => {
                 eventModal.classList.add('hidden');
@@ -748,67 +1568,44 @@
 
             if (list.length === 0 && dayTasks.length === 0) {
                 modalEventsList.innerHTML = `
-                    <div class="text-center py-5 text-gray-500 text-sm">
+                    <div class="text-center py-5 text-mutedText text-sm">
                         No schedules or tasks for this day.
                     </div>
                 `;
                 return;
             }
 
-            list.forEach((ev) => {
-                const style = getEventStyle(ev);
-                const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
-                const timeBadge = ev.time ? `<span class="text-xs text-gray-300/80 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
-                row.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-2 h-2 rounded-full ${style.dot} shrink-0"></span>
-                        <span class="text-sm text-gray-100 font-medium truncate">${escapeHtml(ev.title)}</span>
-                        ${timeBadge}
-                    </div>
-                    <button type="button" class="delete-ev-btn text-xs text-gray-400 hover:text-red-400 px-1.5 py-0.5 shrink-0">
-                        Remove
-                    </button>
-                `;
+            if (list.length > 0) {
+                const hdr = document.createElement('div');
+                hdr.className = 'text-[10.5px] font-semibold uppercase tracking-wider text-secondaryText pt-1';
+                hdr.textContent = `Schedules (${list.length})`;
+                modalEventsList.appendChild(hdr);
+                list.forEach((ev) => modalEventsList.appendChild(createScheduleCardElement(ev, true)));
+            }
 
-                row.querySelector('.delete-ev-btn').addEventListener('click', () => deleteEventItem(dateId, ev.id));
-                modalEventsList.appendChild(row);
-            });
-
-            dayTasks.forEach((task) => {
-                const style = getTaskStyle(task);
-                const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
-                const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
-                const titleClass = task.completed ? 'line-through text-gray-500' : 'text-gray-100';
-                row.innerHTML = `
-                    <button type="button" class="toggle-modal-task flex items-center gap-2.5 flex-1 text-left min-w-0">
-                        <span class="w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${checkboxClass}">
-                            <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                        </span>
-                        <span class="text-sm font-medium truncate ${titleClass}">${escapeHtml(task.title)}</span>
-                    </button>
-                    <button type="button" class="delete-modal-task text-xs text-gray-400 hover:text-red-400 px-1.5 py-0.5 shrink-0">
-                        Remove
-                    </button>
-                `;
-
-                row.querySelector('.toggle-modal-task').addEventListener('click', () => toggleTaskItem(task));
-                row.querySelector('.delete-modal-task').addEventListener('click', () => deleteTaskItem(task.id));
-                modalEventsList.appendChild(row);
-            });
+            if (dayTasks.length > 0) {
+                const hdr = document.createElement('div');
+                hdr.className = 'text-[10.5px] font-semibold uppercase tracking-wider text-secondaryText pt-2';
+                hdr.textContent = `Tasks (${dayTasks.length})`;
+                modalEventsList.appendChild(hdr);
+                dayTasks.forEach((task) => modalEventsList.appendChild(createTaskCardElement(task, true)));
+            }
         }
 
-        async function createEventItem(dateId, title, time, color = 'auto') {
-            const resolvedColor = (!color || color === 'auto') ? inferEventColor(title) : color;
+        /* ==================== CRUD Operations (Optimistic + Sync) ==================== */
+
+        async function createEventItem(dateInput, title, time, category = 'auto', notes = '') {
+            const resolvedCat = (!category || category === 'auto') ? inferEventCategory(title, notes) : category;
+            const legacyColor = CATEGORY_TO_LEGACY[resolvedCat] || 'blue';
+            const dateId = resolveDateId(dateInput, dateInput) || selectedDateId;
+            const iso = resolveIsoDate(dateInput, dateId);
+
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl('/api/events'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ dateId, title, time, color }),
+                        body: JSON.stringify({ date: iso || dateId, dateId, title, time, notes, category: resolvedCat, color: legacyColor }),
                     });
                     if (res.ok) {
                         await fetchServerState();
@@ -817,35 +1614,93 @@
                 } catch {}
             }
             if (!eventsStore[dateId]) eventsStore[dateId] = [];
-            eventsStore[dateId].push({ id: `local_${Date.now()}`, dateId, title, time, color: resolvedColor });
+            eventsStore[dateId].push({
+                id: `local_${Date.now()}`,
+                dateId,
+                date: iso,
+                title,
+                time,
+                notes,
+                category: resolvedCat,
+                color: legacyColor,
+                status: 'active',
+            });
             saveLocalFallback();
-            renderModalEvents(dateId);
-            renderCalendar();
+            renderAllViews();
+        }
+
+        async function updateEventItem(id, patch) {
+            const all = getAllEventsFlat();
+            const existing = all.find((e) => e.id === id);
+            if (existing) {
+                const oldDateId = existing.dateId;
+                const nextDateId = patch.date ? (resolveDateId(patch.date, patch.date) || oldDateId) : oldDateId;
+                const nextCat = patch.category ? normalizeCatLocal(patch.category, patch.title || existing.title, patch.notes ?? existing.notes) : existing.category;
+                const updatedLocal = {
+                    ...existing,
+                    ...patch,
+                    dateId: nextDateId,
+                    date: patch.date ? resolveIsoDate(patch.date, nextDateId) : existing.date,
+                    category: nextCat,
+                    color: CATEGORY_TO_LEGACY[nextCat] || existing.color,
+                };
+                eventsStore[oldDateId] = (eventsStore[oldDateId] || []).filter((e) => e.id !== id);
+                if (!eventsStore[nextDateId]) eventsStore[nextDateId] = [];
+                eventsStore[nextDateId].push(updatedLocal);
+                saveLocalFallback();
+                renderAllViews();
+            }
+
+            if (backendAvailable) {
+                try {
+                    const res = await fetch(apiUrl(`/api/events/${encodeURIComponent(id)}`), {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(patch),
+                    });
+                    if (res.ok) {
+                        await fetchServerState();
+                    }
+                } catch {}
+            }
+        }
+
+        function normalizeCatLocal(cat, title, notes) {
+            if (!cat || cat === 'auto') return inferEventCategory(title, notes);
+            return LEGACY_TO_CATEGORY[cat] || inferEventCategory(title, notes);
+        }
+
+        async function toggleCancelEvent(ev) {
+            const nextStatus = ev.status === 'cancelled' ? 'active' : 'cancelled';
+            await updateEventItem(ev.id, { status: nextStatus });
+            showToast(nextStatus === 'cancelled' ? 'Schedule cancelled' : 'Schedule restored');
         }
 
         async function deleteEventItem(dateId, id) {
+            eventsStore[dateId] = (eventsStore[dateId] || []).filter((e) => e.id !== id);
+            saveLocalFallback();
+            renderAllViews();
+
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl(`/api/events/${encodeURIComponent(id)}`), { method: 'DELETE' });
                     if (res.ok) {
                         await fetchServerState();
-                        return;
                     }
                 } catch {}
             }
-            eventsStore[dateId] = (eventsStore[dateId] || []).filter((e) => e.id !== id);
-            saveLocalFallback();
-            renderModalEvents(dateId);
-            renderCalendar();
         }
 
-        async function createTaskItem(title, dueDate = '', priority = 'medium') {
+        async function createTaskItem(title, dueDate = '', priority = 'medium', notes = '') {
+            const dateId = resolveDateId(dueDate, dueDate);
+            const iso = resolveIsoDate(dueDate, dateId);
+
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl('/api/tasks'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ title, dueDate, priority }),
+                        body: JSON.stringify({ title, dueDate: iso || dueDate, priority, notes, status: 'pending' }),
                     });
                     if (res.ok) {
                         await fetchServerState();
@@ -856,52 +1711,140 @@
             tasksList.push({
                 id: `local_tsk_${Date.now()}`,
                 title,
-                dateId: dueDate || '',
-                dueDate: dueDate || '',
+                dateId,
+                dueDate: iso,
                 priority,
+                notes,
                 completed: false,
+                status: 'pending',
             });
             saveLocalFallback();
-            renderTasks();
-            renderCalendar();
+            renderAllViews();
         }
 
-        async function toggleTaskItem(task) {
+        async function updateTaskItem(id, patch) {
+            const idx = tasksList.findIndex((t) => t.id === id);
+            if (idx !== -1) {
+                const cur = tasksList[idx];
+                const nextStatus = patch.status !== undefined
+                    ? patch.status
+                    : (typeof patch.completed === 'boolean' ? (patch.completed ? 'completed' : 'pending') : cur.status);
+                const nextDate = patch.dueDate !== undefined ? patch.dueDate : cur.dueDate;
+                const nextDateId = resolveDateId(nextDate, nextDate);
+                tasksList[idx] = {
+                    ...cur,
+                    ...patch,
+                    dateId: nextDateId,
+                    dueDate: resolveIsoDate(nextDate, nextDateId),
+                    status: nextStatus,
+                    completed: nextStatus === 'completed',
+                };
+                saveLocalFallback();
+                renderAllViews();
+            }
+
             if (backendAvailable) {
                 try {
-                    const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(task.id)}`), {
+                    const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(id)}`), {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ completed: !task.completed }),
+                        body: JSON.stringify(patch),
                     });
                     if (res.ok) {
                         await fetchServerState();
-                        return;
                     }
                 } catch {}
             }
-            task.completed = !task.completed;
-            saveLocalFallback();
-            renderTasks();
-            renderCalendar();
-            if (!eventModal.classList.contains('hidden')) renderModalEvents(selectedDateId);
+        }
+
+        async function toggleTaskItem(task) {
+            const nextCompleted = getTaskStatusKey(task) !== 'completed';
+            await updateTaskItem(task.id, {
+                completed: nextCompleted,
+                status: nextCompleted ? 'completed' : 'pending',
+            });
+        }
+
+        async function toggleCancelTask(task) {
+            const nextStatus = task.status === 'cancelled' ? (task.completed ? 'completed' : 'pending') : 'cancelled';
+            await updateTaskItem(task.id, {
+                status: nextStatus,
+                completed: nextStatus === 'completed',
+            });
+            showToast(nextStatus === 'cancelled' ? 'Task cancelled' : 'Task restored');
         }
 
         async function deleteTaskItem(id) {
+            tasksList = tasksList.filter((t) => t.id !== id);
+            saveLocalFallback();
+            renderAllViews();
+
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(id)}`), { method: 'DELETE' });
                     if (res.ok) {
                         await fetchServerState();
-                        return;
                     }
                 } catch {}
             }
-            tasksList = tasksList.filter((t) => t.id !== id);
-            saveLocalFallback();
-            renderTasks();
-            renderCalendar();
-            if (!eventModal.classList.contains('hidden')) renderModalEvents(selectedDateId);
+        }
+
+        /* ==================== Navigation, Theme, Fullscreen & Events ==================== */
+
+        function switchTab(tab) {
+            activeTab = tab;
+            document.querySelectorAll('.nav-tab').forEach((btn) => {
+                const isThis = btn.dataset.tab === tab;
+                btn.classList.toggle('text-accentBlue', isThis);
+                btn.classList.toggle('text-mutedText', !isThis);
+            });
+
+            const views = {
+                calendar: calendarView,
+                tasks: tasksView,
+                schedules: schedulesView,
+                agenda: agendaView,
+                more: connectView,
+            };
+            Object.entries(views).forEach(([k, el]) => {
+                el.classList.toggle('hidden', k !== tab);
+                el.classList.toggle('flex', k === tab);
+            });
+
+            fabAddBtn.classList.toggle('hidden', tab === 'more');
+
+            const titles = {
+                calendar: 'December',
+                tasks: 'Tasks',
+                schedules: 'Schedules',
+                agenda: 'Agenda',
+                more: 'Connect',
+            };
+            currentMonthTitle.textContent = titles[tab] || 'December';
+            renderAllViews();
+        }
+
+        function applyTheme(themeName) {
+            const root = document.documentElement;
+            const isLight = themeName === 'light';
+            root.classList.toggle('light', isLight);
+            root.classList.toggle('dark', !isLight);
+            themeIconSun.classList.toggle('hidden', isLight);
+            themeIconMoon.classList.toggle('hidden', !isLight);
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F8FAFC' : '#080B12');
+            try {
+                localStorage.setItem(THEME_STORAGE_KEY, isLight ? 'light' : 'dark');
+            } catch {}
+            renderAllViews();
+        }
+
+        function initTheme() {
+            let saved = 'dark';
+            try {
+                saved = localStorage.getItem(THEME_STORAGE_KEY) || 'dark';
+            } catch {}
+            applyTheme(saved);
         }
 
         let toastTimeout;
@@ -920,9 +1863,6 @@
             return div.innerHTML;
         }
 
-        /**
-         * Fullscreen handling for hiding mobile browser header/address bar
-         */
         function isStandalonePwa() {
             return window.matchMedia('(display-mode: standalone)').matches
                 || window.matchMedia('(display-mode: fullscreen)').matches
@@ -936,11 +1876,8 @@
         async function enterFullscreen() {
             const el = document.documentElement;
             try {
-                if (el.requestFullscreen) {
-                    await el.requestFullscreen({ navigationUI: 'hide' });
-                } else if (el.webkitRequestFullscreen) {
-                    el.webkitRequestFullscreen();
-                }
+                if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+                else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
             } catch {}
         }
 
@@ -967,8 +1904,14 @@
         document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
         fullscreenBtn.addEventListener('click', toggleFullscreen);
         document.getElementById('connect-fullscreen-btn').addEventListener('click', enterFullscreen);
+        themeToggleBtn.addEventListener('click', () => applyTheme(isLightTheme() ? 'dark' : 'light'));
+        document.getElementById('connect-theme-btn').addEventListener('click', () => applyTheme(isLightTheme() ? 'dark' : 'light'));
 
-        // Automatically enter fullscreen on first tap when opened in a mobile browser tab
+        legendToggleBtn.addEventListener('click', () => {
+            legendDrawer.classList.toggle('hidden');
+            requestAnimationFrame(renderCalendar);
+        });
+
         let autoFsAttempted = false;
         document.addEventListener('pointerdown', (e) => {
             if (autoFsAttempted || userExitedFullscreen || isStandalonePwa() || getFullscreenElement()) return;
@@ -979,7 +1922,6 @@
             }
         }, { passive: true });
 
-        // Populate ChatGPT connection URLs
         function populateConnectUrls() {
             const base = API_BASE || window.location.origin;
             document.getElementById('mcp-url-box').textContent = `${base}/mcp`;
@@ -999,24 +1941,35 @@
             });
         });
 
-        // Event Listeners
+        document.querySelectorAll('.cal-filter-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                calendarFilter = btn.dataset.filter;
+                renderCalendar();
+            });
+        });
+
         modalModeSwitch.querySelectorAll('.mode-pill').forEach((btn) => {
             btn.addEventListener('click', () => setModalMode(btn.dataset.mode));
         });
 
         newEventInput.addEventListener('input', () => {
-            if (modalMode === 'event' && selectedEventColor === 'auto') {
-                renderModalColorPicker();
-            }
+            if (modalMode === 'event' && selectedEventCategory === 'auto') renderModalColorPicker();
+        });
+        newItemNotes.addEventListener('input', () => {
+            if (modalMode === 'event' && selectedEventCategory === 'auto') renderModalColorPicker();
         });
 
         fabAddBtn.addEventListener('click', () => {
-            const currentObj = calendarDays.find((d) => d.id === selectedDateId) || calendarDays[11];
+            const currentObj = DAY_BY_ID[selectedDateId] || DAY_BY_ID[getTodayInfo().id];
             openEventModal(currentObj);
             setTimeout(() => newEventInput.focus(), 220);
         });
 
         closeModalBtn.addEventListener('click', closeEventModal);
+        cancelEditBtn.addEventListener('click', () => {
+            clearEditingState();
+            setModalMode('event');
+        });
 
         eventModal.addEventListener('click', (e) => {
             if (e.target === eventModal) closeEventModal();
@@ -1026,73 +1979,105 @@
             e.preventDefault();
             const val = newEventInput.value.trim();
             const timeVal = newEventTime.value.trim();
+            const dateVal = newItemDate.value.trim();
+            const notesVal = newItemNotes.value.trim();
             if (!val) return;
+
+            if (editingItem) {
+                if (editingItem.kind === 'event') {
+                    const cat = selectedEventCategory === 'auto' ? inferEventCategory(val, notesVal) : selectedEventCategory;
+                    await updateEventItem(editingItem.id, {
+                        title: val,
+                        time: timeVal,
+                        date: dateVal || undefined,
+                        notes: notesVal,
+                        category: cat,
+                        color: CATEGORY_TO_LEGACY[cat] || 'blue',
+                    });
+                    clearEditingState();
+                    closeEventModal();
+                    showToast('Schedule updated');
+                } else {
+                    await updateTaskItem(editingItem.id, {
+                        title: val,
+                        dueDate: dateVal,
+                        priority: selectedTaskPriority,
+                        notes: notesVal,
+                    });
+                    clearEditingState();
+                    closeEventModal();
+                    showToast('Task updated');
+                }
+                return;
+            }
 
             newEventInput.value = '';
             newEventTime.value = '';
-            if (activeTab === 'tasks') {
-                await createTaskItem(val, '', selectedTaskPriority);
-                closeEventModal();
-                showToast('Task added');
-            } else if (modalMode === 'task') {
-                await createTaskItem(val, selectedDateId, selectedTaskPriority);
+            newItemNotes.value = '';
+            if (activeTab === 'tasks' || modalMode === 'task') {
+                const due = dateVal || (activeTab === 'tasks' ? '' : selectedDateId);
+                await createTaskItem(val, due, selectedTaskPriority, notesVal);
+                if (activeTab === 'tasks') closeEventModal();
                 showToast('Task added');
             } else {
-                await createEventItem(selectedDateId, val, timeVal, selectedEventColor);
+                await createEventItem(selectedDateId, val, timeVal, selectedEventCategory, notesVal);
                 renderModalColorPicker();
                 showToast('Schedule added');
             }
+        });
+
+        document.getElementById('more-options-btn').addEventListener('click', () => {
+            const today = getTodayInfo();
+            selectedDateId = today.id;
+            navCalendarDay.textContent = today.dayNumber;
+            switchTab('calendar');
+            showToast(`Jumped to ${formatShortDate(today.iso, today.id)}`);
+        });
+
+        function stepAgendaDay(delta) {
+            const idx = calendarDays.findIndex((d) => d.id === selectedDateId);
+            const nextIdx = Math.max(0, Math.min(calendarDays.length - 1, (idx >= 0 ? idx : 12) + delta));
+            selectedDateId = calendarDays[nextIdx].id;
+            navCalendarDay.textContent = calendarDays[nextIdx].day;
+            renderAllViews();
+        }
+        document.getElementById('agenda-prev-btn').addEventListener('click', () => stepAgendaDay(-1));
+        document.getElementById('agenda-next-btn').addEventListener('click', () => stepAgendaDay(1));
+        document.getElementById('agenda-today-btn').addEventListener('click', () => {
+            const today = getTodayInfo();
+            selectedDateId = today.id;
+            navCalendarDay.textContent = today.dayNumber;
+            renderAllViews();
+        });
+
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+                if (tab === 'calendar' && activeTab === 'calendar') {
+                    const today = getTodayInfo();
+                    selectedDateId = today.id;
+                    navCalendarDay.textContent = today.dayNumber;
+                    renderAllViews();
+                } else {
+                    switchTab(tab);
+                }
+            });
         });
 
         window.addEventListener('resize', () => {
             if (activeTab === 'calendar') renderCalendar();
         });
 
-        document.getElementById('view-toggle-btn').addEventListener('click', () => {
-            showToast('Month View');
-        });
-
-        document.getElementById('more-options-btn').addEventListener('click', () => {
-            selectedDateId = 'dec-10';
-            navCalendarDay.textContent = '10';
-            switchTab('calendar');
-            renderCalendar();
-            showToast('Jumped to Dec 10');
-        });
-
-        document.querySelectorAll('.nav-tab').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const tab = btn.dataset.tab;
-                if (tab === 'calendar') {
-                    if (activeTab === 'calendar') {
-                        selectedDateId = 'dec-10';
-                        navCalendarDay.textContent = '10';
-                        renderCalendar();
-                    } else {
-                        switchTab('calendar');
-                    }
-                } else if (tab === 'tasks' || tab === 'more') {
-                    switchTab(tab);
-                } else {
-                    const labels = {
-                        matrix: 'Eisenhower Matrix',
-                        focus: 'Pomodoro Focus',
-                    };
-                    showToast(labels[tab] || 'Switched tab');
-                }
-            });
-        });
-
-        // Register PWA service worker for standalone/fullscreen installation
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js').catch(() => {});
         }
 
         // Initialize UI & sync with backend
+        navCalendarDay.textContent = getTodayInfo().dayNumber;
         populateConnectUrls();
         updateFullscreenIcons();
-        renderCalendar();
-        renderTasks();
+        initTheme();
+        switchTab('calendar');
         fetchServerState();
         connectLiveStream();
         setInterval(fetchServerState, API_BASE ? 4000 : 15000);
