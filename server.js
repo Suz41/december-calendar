@@ -147,9 +147,29 @@ function normalizeDateInput(input) {
 
 const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
 
-function normalizeEventColor(color) {
-    const c = String(color || 'blue').toLowerCase();
-    return VALID_EVENT_COLORS.has(c) ? c : 'blue';
+function inferEventColor(title, notes = '') {
+    const text = `${title || ''} ${notes || ''}`.toLowerCase();
+    if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
+        return 'red';
+    }
+    if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
+        return 'green';
+    }
+    if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
+        return 'purple';
+    }
+    if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
+        return 'yellow';
+    }
+    return 'blue';
+}
+
+function normalizeEventColor(color, title = '', notes = '') {
+    const c = String(color || '').trim().toLowerCase();
+    if (!c || c === 'auto') {
+        return inferEventColor(title, notes);
+    }
+    return VALID_EVENT_COLORS.has(c) ? c : inferEventColor(title, notes);
 }
 
 /**
@@ -167,7 +187,7 @@ const calendarService = {
         return { events: items };
     },
 
-    scheduleEvent({ date, dateId, title, time = '', notes = '', color = 'blue' }) {
+    scheduleEvent({ date, dateId, title, time = '', notes = '', color = 'auto' }) {
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) {
             throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
@@ -176,14 +196,15 @@ const calendarService = {
         if (!norm) {
             throw Object.assign(new Error('Valid date is required (e.g. "2026-12-15" or "dec-15")'), { statusCode: 400 });
         }
+        const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
         const event = {
             id: `ev_${crypto.randomUUID().slice(0, 8)}`,
             dateId: norm.dateId,
             date: norm.isoDate,
             title: cleanTitle,
             time: typeof time === 'string' ? time.trim() : '',
-            notes: typeof notes === 'string' ? notes.trim() : '',
-            color: normalizeEventColor(color),
+            notes: cleanNotes,
+            color: normalizeEventColor(color, cleanTitle, cleanNotes),
             createdAt: new Date().toISOString(),
         };
         store.events.push(event);
@@ -211,7 +232,7 @@ const calendarService = {
         }
         if (typeof patch.time === 'string') next.time = patch.time.trim();
         if (typeof patch.notes === 'string') next.notes = patch.notes.trim();
-        if (patch.color !== undefined) next.color = normalizeEventColor(patch.color);
+        if (patch.color !== undefined) next.color = normalizeEventColor(patch.color, next.title, next.notes);
         next.updatedAt = new Date().toISOString();
         store.events[idx] = next;
         saveStore(store);

@@ -349,7 +349,7 @@
         let activeTab = 'calendar';
         let selectedDateId = TODAY_ID;
         let modalMode = 'event'; // 'event' | 'task'
-        let selectedEventColor = 'blue';
+        let selectedEventColor = 'auto';
         let selectedTaskPriority = 'medium';
         let eventsStore = {};
         let tasksList = [];
@@ -446,8 +446,32 @@
             } catch {}
         }
 
-        function getEventStyle(color) {
-            return EVENT_STYLES[color] || EVENT_STYLES.blue;
+        function inferEventColor(title, notes = '') {
+            const text = `${title || ''} ${notes || ''}`.toLowerCase();
+            if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
+                return 'red';
+            }
+            if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
+                return 'green';
+            }
+            if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
+                return 'purple';
+            }
+            if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
+                return 'yellow';
+            }
+            return 'blue';
+        }
+
+        function getEventStyle(evOrColor) {
+            if (evOrColor && typeof evOrColor === 'object') {
+                const raw = (evOrColor.color || '').toLowerCase();
+                const resolved = (!raw || raw === 'auto')
+                    ? inferEventColor(evOrColor.title, evOrColor.notes)
+                    : raw;
+                return EVENT_STYLES[resolved] || EVENT_STYLES.blue;
+            }
+            return EVENT_STYLES[evOrColor] || EVENT_STYLES.blue;
         }
 
         function getTaskStyle(task) {
@@ -517,7 +541,7 @@
                         const entry = combined[i];
                         const pill = document.createElement('div');
                         if (entry.kind === 'event') {
-                            const style = getEventStyle(entry.data.color);
+                            const style = getEventStyle(entry.data);
                             pill.className = `h-[15px] w-full text-left px-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
                             pill.textContent = entry.data.title;
                         } else {
@@ -596,11 +620,25 @@
         function renderModalColorPicker() {
             modalColorPicker.innerHTML = '';
             if (modalMode === 'event') {
+                const autoColor = inferEventColor(newEventInput.value);
+                const autoStyle = EVENT_STYLES[autoColor] || EVENT_STYLES.blue;
+                const autoBtn = document.createElement('button');
+                autoBtn.type = 'button';
+                autoBtn.title = `Auto (${autoStyle.label})`;
+                const autoActive = selectedEventColor === 'auto';
+                autoBtn.className = `px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${autoActive ? `${autoStyle.card} text-white` : 'border-white/10 text-gray-400 hover:text-white'}`;
+                autoBtn.innerHTML = `<span class="inline-block w-1.5 h-1.5 rounded-full ${autoStyle.dot} mr-1"></span>Auto`;
+                autoBtn.addEventListener('click', () => {
+                    selectedEventColor = 'auto';
+                    renderModalColorPicker();
+                });
+                modalColorPicker.appendChild(autoBtn);
+
                 Object.entries(EVENT_STYLES).forEach(([key, st]) => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.title = st.label;
-                    btn.className = `w-5 h-5 rounded-full ${st.swatch} transition-transform ${selectedEventColor === key ? 'ring-2 ring-white ring-offset-2 ring-offset-[#141414] scale-110' : 'opacity-65 hover:opacity-100'}`;
+                    btn.className = `w-4 h-4 rounded-full ${st.swatch} transition-transform ${selectedEventColor === key ? 'ring-2 ring-white ring-offset-2 ring-offset-[#141414] scale-110' : 'opacity-65 hover:opacity-100'}`;
                     btn.addEventListener('click', () => {
                         selectedEventColor = key;
                         renderModalColorPicker();
@@ -718,7 +756,7 @@
             }
 
             list.forEach((ev) => {
-                const style = getEventStyle(ev.color);
+                const style = getEventStyle(ev);
                 const row = document.createElement('div');
                 row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
                 const timeBadge = ev.time ? `<span class="text-xs text-gray-300/80 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
@@ -763,7 +801,8 @@
             });
         }
 
-        async function createEventItem(dateId, title, time, color = 'blue') {
+        async function createEventItem(dateId, title, time, color = 'auto') {
+            const resolvedColor = (!color || color === 'auto') ? inferEventColor(title) : color;
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl('/api/events'), {
@@ -778,7 +817,7 @@
                 } catch {}
             }
             if (!eventsStore[dateId]) eventsStore[dateId] = [];
-            eventsStore[dateId].push({ id: `local_${Date.now()}`, dateId, title, time, color });
+            eventsStore[dateId].push({ id: `local_${Date.now()}`, dateId, title, time, color: resolvedColor });
             saveLocalFallback();
             renderModalEvents(dateId);
             renderCalendar();
@@ -965,6 +1004,12 @@
             btn.addEventListener('click', () => setModalMode(btn.dataset.mode));
         });
 
+        newEventInput.addEventListener('input', () => {
+            if (modalMode === 'event' && selectedEventColor === 'auto') {
+                renderModalColorPicker();
+            }
+        });
+
         fabAddBtn.addEventListener('click', () => {
             const currentObj = calendarDays.find((d) => d.id === selectedDateId) || calendarDays[11];
             openEventModal(currentObj);
@@ -994,6 +1039,7 @@
                 showToast('Task added');
             } else {
                 await createEventItem(selectedDateId, val, timeVal, selectedEventColor);
+                renderModalColorPicker();
                 showToast('Schedule added');
             }
         });

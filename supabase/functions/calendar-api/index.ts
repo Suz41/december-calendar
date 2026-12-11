@@ -138,9 +138,29 @@ interface TaskRow {
 
 const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
 
-function normalizeEventColor(color: unknown): string {
-  const c = String(color ?? 'blue').toLowerCase();
-  return VALID_EVENT_COLORS.has(c) ? c : 'blue';
+function inferEventColor(title: string, notes = ''): string {
+  const text = `${title} ${notes}`.toLowerCase();
+  if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
+    return 'red';
+  }
+  if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
+    return 'green';
+  }
+  if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
+    return 'purple';
+  }
+  if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
+    return 'yellow';
+  }
+  return 'blue';
+}
+
+function normalizeEventColor(color: unknown, title = '', notes = ''): string {
+  const c = String(color ?? '').trim().toLowerCase();
+  if (!c || c === 'auto') {
+    return inferEventColor(title, notes);
+  }
+  return VALID_EVENT_COLORS.has(c) ? c : inferEventColor(title, notes);
 }
 
 function mapEvent(row: EventRow) {
@@ -151,7 +171,7 @@ function mapEvent(row: EventRow) {
     title: row.title,
     time: row.time ?? '',
     notes: row.notes ?? '',
-    color: normalizeEventColor(row.color),
+    color: normalizeEventColor(row.color, row.title, row.notes ?? ''),
     createdAt: row.created_at,
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
   };
@@ -194,14 +214,15 @@ const calendarService = {
     if (!norm) {
       throw Object.assign(new Error('Valid date is required (e.g. "2026-12-15" or "dec-15")'), { statusCode: 400 });
     }
+    const cleanNotes = typeof input.notes === 'string' ? input.notes.trim() : '';
     const row = {
       id: `ev_${crypto.randomUUID().slice(0, 8)}`,
       date_id: norm.dateId,
       date: norm.isoDate,
       title: cleanTitle,
       time: typeof input.time === 'string' ? input.time.trim() : '',
-      notes: typeof input.notes === 'string' ? input.notes.trim() : '',
-      color: normalizeEventColor(input.color),
+      notes: cleanNotes,
+      color: normalizeEventColor(input.color, cleanTitle, cleanNotes),
     };
     const inserted = await pgRequest<EventRow[]>('calendar_events', {
       method: 'POST',
@@ -212,9 +233,17 @@ const calendarService = {
   },
 
   async updateEvent(id: string, patch: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string } = {}) {
+    const existing = await pgRequest<EventRow[]>(`calendar_events?id=eq.${encodeURIComponent(id)}&select=*`);
+    if (!existing.length) {
+      throw Object.assign(new Error(`Event "${id}" not found`), { statusCode: 404 });
+    }
+    const current = existing[0];
     const updateBody: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const nextTitle = (typeof patch.title === 'string' && patch.title.trim()) ? patch.title.trim() : current.title;
+    const nextNotes = typeof patch.notes === 'string' ? patch.notes.trim() : (current.notes ?? '');
+
     if (typeof patch.title === 'string' && patch.title.trim()) {
-      updateBody.title = patch.title.trim();
+      updateBody.title = nextTitle;
     }
     if (patch.date || patch.dateId) {
       const norm = normalizeDateInput(patch.date || patch.dateId);
@@ -224,17 +253,16 @@ const calendarService = {
       }
     }
     if (typeof patch.time === 'string') updateBody.time = patch.time.trim();
-    if (typeof patch.notes === 'string') updateBody.notes = patch.notes.trim();
-    if (patch.color !== undefined) updateBody.color = normalizeEventColor(patch.color);
+    if (typeof patch.notes === 'string') updateBody.notes = nextNotes;
+    if (patch.color !== undefined) {
+      updateBody.color = normalizeEventColor(patch.color, nextTitle, nextNotes);
+    }
 
     const updated = await pgRequest<EventRow[]>(`calendar_events?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(updateBody),
     });
-    if (!updated.length) {
-      throw Object.assign(new Error(`Event "${id}" not found`), { statusCode: 404 });
-    }
     return { event: mapEvent(updated[0]) };
   },
 
@@ -373,7 +401,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
         title: { type: 'string', description: 'Event title shown on the calendar.' },
         time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
-        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to blue).' },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to auto based on schedule title/notes).' },
         notes: { type: 'string', description: 'Optional notes.' },
       },
       additionalProperties: false,
@@ -390,7 +418,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'New date.' },
         title: { type: 'string', description: 'New title.' },
         time: { type: 'string', description: 'New time.' },
-        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
         notes: { type: 'string', description: 'New notes.' },
       },
       additionalProperties: false,
@@ -527,7 +555,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                     title: { type: 'string', description: 'Event title' },
                     time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
-                    color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
+                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
                     notes: { type: 'string', description: 'Optional notes' },
                   },
                 },
@@ -552,7 +580,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string' },
                     title: { type: 'string' },
                     time: { type: 'string' },
-                    color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'] },
+                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'] },
                     notes: { type: 'string' },
                   },
                 },
