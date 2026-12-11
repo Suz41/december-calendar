@@ -145,6 +145,13 @@ function normalizeDateInput(input) {
     return { dateId: raw, isoDate: raw };
 }
 
+const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
+
+function normalizeEventColor(color) {
+    const c = String(color || 'blue').toLowerCase();
+    return VALID_EVENT_COLORS.has(c) ? c : 'blue';
+}
+
 /**
  * Shared calendar & task service operations used by both REST API and MCP tools.
  */
@@ -160,7 +167,7 @@ const calendarService = {
         return { events: items };
     },
 
-    scheduleEvent({ date, dateId, title, time = '', notes = '' }) {
+    scheduleEvent({ date, dateId, title, time = '', notes = '', color = 'blue' }) {
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) {
             throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
@@ -176,6 +183,7 @@ const calendarService = {
             title: cleanTitle,
             time: typeof time === 'string' ? time.trim() : '',
             notes: typeof notes === 'string' ? notes.trim() : '',
+            color: normalizeEventColor(color),
             createdAt: new Date().toISOString(),
         };
         store.events.push(event);
@@ -203,6 +211,7 @@ const calendarService = {
         }
         if (typeof patch.time === 'string') next.time = patch.time.trim();
         if (typeof patch.notes === 'string') next.notes = patch.notes.trim();
+        if (patch.color !== undefined) next.color = normalizeEventColor(patch.color);
         next.updatedAt = new Date().toISOString();
         store.events[idx] = next;
         saveStore(store);
@@ -339,6 +348,7 @@ const MCP_TOOLS = [
                 date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
                 title: { type: 'string', description: 'Event title shown on the calendar.' },
                 time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
+                color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to blue).' },
                 notes: { type: 'string', description: 'Optional notes.' },
             },
             additionalProperties: false,
@@ -355,6 +365,7 @@ const MCP_TOOLS = [
                 date: { type: 'string', description: 'New date.' },
                 title: { type: 'string', description: 'New title.' },
                 time: { type: 'string', description: 'New time.' },
+                color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
                 notes: { type: 'string', description: 'New notes.' },
             },
             additionalProperties: false,
@@ -502,6 +513,7 @@ function buildOpenApiSpec(req) {
                                         date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                                         title: { type: 'string', description: 'Event title' },
                                         time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
+                                        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
                                         notes: { type: 'string', description: 'Optional notes' },
                                     },
                                 },
@@ -526,6 +538,7 @@ function buildOpenApiSpec(req) {
                                         date: { type: 'string' },
                                         title: { type: 'string' },
                                         time: { type: 'string' },
+                                        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'] },
                                         notes: { type: 'string' },
                                     },
                                 },

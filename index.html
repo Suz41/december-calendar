@@ -114,7 +114,7 @@
             </div>
 
             <!-- Calendar Dates Grid (5 Rows x 7 Columns) -->
-            <main id="calendar-grid" class="flex-1 grid grid-cols-7 grid-rows-5 px-1.5 pt-0.5 pb-2 bg-amoled min-h-0">
+            <main id="calendar-grid" class="flex-1 grid grid-cols-7 grid-rows-5 px-1.5 pt-0.5 pb-2 bg-amoled min-h-0 overflow-hidden">
                 <!-- Populated dynamically via JavaScript -->
             </main>
         </section>
@@ -219,13 +219,24 @@
             <div id="event-modal-sheet" class="w-full bg-[#141414] border-t border-white/10 rounded-t-3xl p-5 pb-[max(2rem,env(safe-area-inset-bottom))] transform transition-transform duration-200 translate-y-full">
                 <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4"></div>
 
-                <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center justify-between mb-3">
                     <h2 id="modal-date-heading" class="text-lg font-semibold text-white">Thursday, Dec 10</h2>
                     <button id="close-modal-btn" class="text-sm text-gray-400 hover:text-white px-2 py-1">Done</button>
                 </div>
 
-                <!-- Event List for Selected Date -->
-                <div id="modal-events-list" class="space-y-2.5 mb-5 max-h-48 overflow-y-auto"></div>
+                <!-- Events & Tasks List for Selected Date -->
+                <div id="modal-events-list" class="space-y-2 mb-4 max-h-52 overflow-y-auto"></div>
+
+                <!-- Mode Switch & Color / Priority Picker -->
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <div id="modal-mode-switch" class="inline-flex bg-[#1F1F1F] p-0.5 rounded-lg border border-white/10">
+                        <button type="button" data-mode="event" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md bg-accentBlue text-white transition-colors">Schedule</button>
+                        <button type="button" data-mode="task" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md text-gray-400 hover:text-white transition-colors">Task</button>
+                    </div>
+                    <div id="modal-color-picker" class="flex items-center gap-1.5">
+                        <!-- Color / Priority chips injected via JS -->
+                    </div>
+                </div>
 
                 <!-- Add New Event / Task Input -->
                 <form id="add-event-form" class="space-y-2">
@@ -233,18 +244,18 @@
                         <input
                             type="text"
                             id="new-event-input"
-                            placeholder="Add event..."
-                            class="flex-1 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-4 py-3 border border-white/10 focus:outline-none focus:border-accentBlue"
+                            placeholder="Add schedule..."
+                            class="flex-1 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-4 py-3 border border-white/10 focus:outline-none focus:border-accentBlue min-w-0"
                             autocomplete="off"
                         >
                         <input
                             type="text"
                             id="new-event-time"
                             placeholder="Time"
-                            class="w-24 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-3 py-3 border border-white/10 focus:outline-none focus:border-accentBlue"
+                            class="w-20 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-2.5 py-3 border border-white/10 focus:outline-none focus:border-accentBlue"
                             autocomplete="off"
                         >
-                        <button type="submit" class="bg-accentBlue hover:bg-[#3b67eb] text-white font-medium text-sm px-4 py-3 rounded-xl transition-colors">
+                        <button type="submit" class="bg-accentBlue hover:bg-[#3b67eb] text-white font-medium text-sm px-4 py-3 rounded-xl transition-colors shrink-0">
                             Add
                         </button>
                     </div>
@@ -316,9 +327,30 @@
         const API_BASE = isLocalServer ? '' : REMOTE_API_BASE;
         const apiUrl = (path) => `${API_BASE}${path}`;
 
+        const TODAY_ID = 'dec-10';
+
+        // TickTick Dark Mode Color Palettes
+        const EVENT_STYLES = {
+            blue:   { pill: 'bg-[#111B35] text-[#859CD4]', card: 'bg-[#121D38] border-[#4773FA]/25', dot: 'bg-[#4773FA]', swatch: 'bg-[#4773FA]', label: 'Blue' },
+            green:  { pill: 'bg-[#0F241E] text-[#5FC49D]', card: 'bg-[#102620] border-[#34B887]/25', dot: 'bg-[#34B887]', swatch: 'bg-[#34B887]', label: 'Green' },
+            yellow: { pill: 'bg-[#29200F] text-[#E6B34C]', card: 'bg-[#241C0D] border-[#E5A024]/25', dot: 'bg-[#E5A024]', swatch: 'bg-[#E5A024]', label: 'Yellow' },
+            red:    { pill: 'bg-[#2B1418] text-[#F07575]', card: 'bg-[#241216] border-[#E54D4D]/25', dot: 'bg-[#E54D4D]', swatch: 'bg-[#E54D4D]', label: 'Red' },
+            purple: { pill: 'bg-[#211533] text-[#AF88F7]', card: 'bg-[#1C122B] border-[#9666F2]/25', dot: 'bg-[#9666F2]', swatch: 'bg-[#9666F2]', label: 'Purple' },
+        };
+
+        const TASK_STYLES = {
+            high:      { pill: 'bg-[#2B1418] text-[#F27474] border-l-2 border-[#E54D4D]', card: 'bg-[#221216] border-[#E54D4D]/30', boxBorder: 'border-[#E54D4D]', boxFill: 'bg-[#E54D4D] border-[#E54D4D] text-white', dot: 'bg-[#E54D4D]', label: 'High' },
+            medium:    { pill: 'bg-[#29200F] text-[#EAB34B] border-l-2 border-[#E5A024]', card: 'bg-[#211A0D] border-[#E5A024]/30', boxBorder: 'border-[#E5A024]', boxFill: 'bg-[#E5A024] border-[#E5A024] text-black', dot: 'bg-[#E5A024]', label: 'Med' },
+            low:       { pill: 'bg-[#101E38] text-[#6D9BFF] border-l-2 border-[#4773FA]', card: 'bg-[#111C33] border-[#4773FA]/30', boxBorder: 'border-[#4773FA]', boxFill: 'bg-[#4773FA] border-[#4773FA] text-white', dot: 'bg-[#4773FA]', label: 'Low' },
+            completed: { pill: 'bg-[#161616] text-[#555555] border-l-2 border-[#444444] line-through', card: 'bg-[#121212] border-white/10', boxBorder: 'border-[#505050]', boxFill: 'bg-[#3A3A3A] border-[#3A3A3A] text-white', dot: 'bg-[#555555]', label: 'Done' },
+        };
+
         // State
         let activeTab = 'calendar';
-        let selectedDateId = 'dec-10';
+        let selectedDateId = TODAY_ID;
+        let modalMode = 'event'; // 'event' | 'task'
+        let selectedEventColor = 'blue';
+        let selectedTaskPriority = 'medium';
         let eventsStore = {};
         let tasksList = [];
         let backendAvailable = true;
@@ -338,6 +370,8 @@
         const closeModalBtn = document.getElementById('close-modal-btn');
         const modalDateHeading = document.getElementById('modal-date-heading');
         const modalEventsList = document.getElementById('modal-events-list');
+        const modalModeSwitch = document.getElementById('modal-mode-switch');
+        const modalColorPicker = document.getElementById('modal-color-picker');
         const addEventForm = document.getElementById('add-event-form');
         const newEventInput = document.getElementById('new-event-input');
         const newEventTime = document.getElementById('new-event-time');
@@ -412,26 +446,50 @@
             } catch {}
         }
 
+        function getEventStyle(color) {
+            return EVENT_STYLES[color] || EVENT_STYLES.blue;
+        }
+
+        function getTaskStyle(task) {
+            if (task.completed) return TASK_STYLES.completed;
+            return TASK_STYLES[task.priority] || TASK_STYLES.medium;
+        }
+
+        function getTasksForDate(dateId) {
+            return tasksList
+                .filter((t) => t.dateId === dateId)
+                .sort((a, b) => Number(a.completed) - Number(b.completed));
+        }
+
         /**
-         * Renders the 35-cell calendar grid matching the exact spacing and styling of the screenshot
+         * Renders the 35-cell calendar grid matching TickTick Android dark mode:
+         * - Crisp 1:1 circular date badge (never squishes when stacking items)
+         * - Individual stacked Schedule & Task pills with color coding + "+N" overflow
          */
         function renderCalendar() {
             calendarGrid.innerHTML = '';
+            const gridHeight = calendarGrid.clientHeight || 560;
+            const rowHeight = gridHeight / 5;
+            const maxChips = Math.max(2, Math.floor((rowHeight - 36) / 17));
 
             calendarDays.forEach((item) => {
                 const isSelected = item.id === selectedDateId;
+                const isToday = item.id === TODAY_ID;
                 const dayEvents = eventsStore[item.id] || [];
+                const dayTasks = getTasksForDate(item.id);
 
                 const cell = document.createElement('button');
                 cell.type = 'button';
-                cell.className = 'flex flex-col items-center justify-start pt-0.5 focus:outline-none group relative min-w-0';
+                cell.className = 'w-full h-full min-w-0 min-h-0 overflow-hidden flex flex-col items-center justify-start pt-[2px] focus:outline-none group relative';
                 cell.setAttribute('aria-label', `${item.month} ${item.day}`);
 
                 const circle = document.createElement('div');
-                let circleClasses = 'w-[31px] h-[31px] rounded-full flex items-center justify-center text-[14px] font-medium transition-all duration-150 ';
+                let circleClasses = 'w-[30px] h-[30px] shrink-0 aspect-square rounded-full flex items-center justify-center text-[14px] leading-none tabular-nums font-medium transition-colors duration-150 ';
 
                 if (isSelected) {
-                    circleClasses += 'bg-accentBlue text-white font-medium shadow-sm';
+                    circleClasses += 'bg-accentBlue text-white';
+                } else if (isToday) {
+                    circleClasses += 'text-accentBlue ring-[1.5px] ring-inset ring-accentBlue/80 group-hover:bg-white/10';
                 } else if (item.isCurrentMonth) {
                     circleClasses += 'text-[#F1F1F1] group-hover:bg-white/10';
                 } else {
@@ -442,14 +500,42 @@
                 circle.textContent = item.day;
                 cell.appendChild(circle);
 
-                if (dayEvents.length > 0) {
-                    const badgeText = dayEvents.length === 1
-                        ? dayEvents[0].title
-                        : `${dayEvents.length} events`;
-                    const badge = document.createElement('div');
-                    badge.className = 'mt-[2px] w-[94%] text-left px-1.5 py-[2px] rounded-[3px] bg-[#0F1A30] text-[#727993] text-[10px] font-normal leading-tight tracking-tight truncate';
-                    badge.textContent = badgeText;
-                    cell.appendChild(badge);
+                // Combine schedules and due tasks for this date and render individually
+                const combined = [
+                    ...dayEvents.map((ev) => ({ kind: 'event', data: ev })),
+                    ...dayTasks.map((tsk) => ({ kind: 'task', data: tsk })),
+                ];
+
+                if (combined.length > 0) {
+                    const stack = document.createElement('div');
+                    stack.className = 'mt-[3px] w-[94%] flex flex-col gap-[2px] min-w-0 overflow-hidden';
+
+                    const hasOverflow = combined.length > maxChips;
+                    const visibleCount = hasOverflow ? maxChips - 1 : combined.length;
+
+                    for (let i = 0; i < visibleCount; i++) {
+                        const entry = combined[i];
+                        const pill = document.createElement('div');
+                        if (entry.kind === 'event') {
+                            const style = getEventStyle(entry.data.color);
+                            pill.className = `h-[15px] w-full text-left px-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
+                            pill.textContent = entry.data.title;
+                        } else {
+                            const style = getTaskStyle(entry.data);
+                            pill.className = `h-[15px] w-full text-left pl-1 pr-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
+                            pill.textContent = entry.data.title;
+                        }
+                        stack.appendChild(pill);
+                    }
+
+                    if (hasOverflow) {
+                        const moreBadge = document.createElement('div');
+                        moreBadge.className = 'h-[14px] w-full text-left px-1 rounded-[3px] bg-[#141414] text-[#848484] text-[9px] leading-[14px] font-medium';
+                        moreBadge.textContent = `+${combined.length - visibleCount}`;
+                        stack.appendChild(moreBadge);
+                    }
+
+                    cell.appendChild(stack);
                 }
 
                 cell.addEventListener('click', () => {
@@ -477,18 +563,20 @@
                 return;
             }
 
-            tasksList.forEach((task) => {
+            const sorted = [...tasksList].sort((a, b) => Number(a.completed) - Number(b.completed));
+            sorted.forEach((task) => {
+                const style = getTaskStyle(task);
                 const row = document.createElement('div');
-                row.className = 'flex items-center justify-between bg-[#111111] border border-white/10 px-3.5 py-3 rounded-2xl';
-                const checkedClass = task.completed
-                    ? 'bg-accentBlue border-accentBlue text-white'
-                    : 'border-[#505050] text-transparent';
+                row.className = `flex items-center justify-between border px-3.5 py-3 rounded-2xl transition-colors ${style.card}`;
+                const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
                 const titleClass = task.completed ? 'line-through text-[#636363]' : 'text-[#F1F1F1]';
-                const dueLabel = task.dueDate ? `<span class="text-[11px] text-[#727993] ml-2">${escapeHtml(task.dueDate)}</span>` : '';
+                const dueLabel = task.dueDate
+                    ? `<span class="text-[11px] text-[#8E96AB] ml-2 shrink-0">${escapeHtml(task.dueDate)}</span>`
+                    : '';
 
                 row.innerHTML = `
                     <button type="button" class="toggle-task-btn flex items-center gap-3 flex-1 text-left min-w-0">
-                        <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${checkedClass}">
+                        <span class="w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-colors ${checkboxClass}">
                             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                                 <polyline points="20 6 9 17 4 12"></polyline>
                             </svg>
@@ -503,6 +591,55 @@
                 row.querySelector('.delete-task-btn').addEventListener('click', () => deleteTaskItem(task.id));
                 tasksListEl.appendChild(row);
             });
+        }
+
+        function renderModalColorPicker() {
+            modalColorPicker.innerHTML = '';
+            if (modalMode === 'event') {
+                Object.entries(EVENT_STYLES).forEach(([key, st]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.title = st.label;
+                    btn.className = `w-5 h-5 rounded-full ${st.swatch} transition-transform ${selectedEventColor === key ? 'ring-2 ring-white ring-offset-2 ring-offset-[#141414] scale-110' : 'opacity-65 hover:opacity-100'}`;
+                    btn.addEventListener('click', () => {
+                        selectedEventColor = key;
+                        renderModalColorPicker();
+                    });
+                    modalColorPicker.appendChild(btn);
+                });
+            } else {
+                ['low', 'medium', 'high'].forEach((prio) => {
+                    const st = TASK_STYLES[prio];
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const active = selectedTaskPriority === prio;
+                    btn.className = `px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${active ? `${st.card} text-white` : 'border-white/10 text-gray-400 hover:text-white'}`;
+                    btn.innerHTML = `<span class="inline-block w-1.5 h-1.5 rounded-full ${st.dot} mr-1"></span>${st.label}`;
+                    btn.addEventListener('click', () => {
+                        selectedTaskPriority = prio;
+                        renderModalColorPicker();
+                    });
+                    modalColorPicker.appendChild(btn);
+                });
+            }
+        }
+
+        function setModalMode(mode) {
+            modalMode = mode;
+            modalModeSwitch.querySelectorAll('.mode-pill').forEach((btn) => {
+                const active = btn.dataset.mode === mode;
+                btn.classList.toggle('bg-accentBlue', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('text-gray-400', !active);
+            });
+            if (mode === 'task') {
+                newEventInput.placeholder = activeTab === 'tasks' ? 'Add task...' : 'Add task for this day...';
+                newEventTime.classList.add('hidden');
+            } else {
+                newEventInput.placeholder = 'Add schedule...';
+                newEventTime.classList.remove('hidden');
+            }
+            renderModalColorPicker();
         }
 
         function switchTab(tab) {
@@ -522,9 +659,14 @@
 
             fabAddBtn.classList.toggle('hidden', tab === 'more');
 
-            if (tab === 'calendar') currentMonthTitle.textContent = 'December';
-            else if (tab === 'tasks') currentMonthTitle.textContent = 'Tasks';
-            else if (tab === 'more') currentMonthTitle.textContent = 'Connect';
+            if (tab === 'calendar') {
+                currentMonthTitle.textContent = 'December';
+                renderCalendar();
+            } else if (tab === 'tasks') {
+                currentMonthTitle.textContent = 'Tasks';
+            } else if (tab === 'more') {
+                currentMonthTitle.textContent = 'Connect';
+            }
         }
 
         /**
@@ -534,15 +676,15 @@
             if (activeTab === 'tasks') {
                 modalDateHeading.textContent = 'New Task';
                 modalEventsList.innerHTML = '';
-                newEventInput.placeholder = 'Add task...';
-                newEventTime.classList.add('hidden');
+                modalModeSwitch.classList.add('hidden');
+                setModalMode('task');
             } else {
                 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
                 const idx = calendarDays.findIndex((d) => d.id === dateObj.id);
                 const weekdayName = weekdays[(idx >= 0 ? idx : 0) % 7];
                 modalDateHeading.textContent = `${weekdayName}, ${dateObj.month} ${dateObj.day}`;
-                newEventInput.placeholder = 'Add event...';
-                newEventTime.classList.remove('hidden');
+                modalModeSwitch.classList.remove('hidden');
+                setModalMode('event');
                 renderModalEvents(dateObj.id);
             }
 
@@ -563,24 +705,26 @@
 
         function renderModalEvents(dateId) {
             const list = eventsStore[dateId] || [];
+            const dayTasks = getTasksForDate(dateId);
             modalEventsList.innerHTML = '';
 
-            if (list.length === 0) {
+            if (list.length === 0 && dayTasks.length === 0) {
                 modalEventsList.innerHTML = `
-                    <div class="text-center py-6 text-gray-500 text-sm">
-                        No events scheduled for this day.
+                    <div class="text-center py-5 text-gray-500 text-sm">
+                        No schedules or tasks for this day.
                     </div>
                 `;
                 return;
             }
 
             list.forEach((ev) => {
+                const style = getEventStyle(ev.color);
                 const row = document.createElement('div');
-                row.className = 'flex items-center justify-between bg-[#1D2436] border border-accentBlue/20 px-3.5 py-2.5 rounded-xl';
-                const timeBadge = ev.time ? `<span class="text-xs text-[#8AA8FF] ml-2">${escapeHtml(ev.time)}</span>` : '';
+                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
+                const timeBadge = ev.time ? `<span class="text-xs text-gray-300/80 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
                 row.innerHTML = `
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-2 h-2 rounded-full bg-accentBlue shrink-0"></span>
+                        <span class="w-2 h-2 rounded-full ${style.dot} shrink-0"></span>
                         <span class="text-sm text-gray-100 font-medium truncate">${escapeHtml(ev.title)}</span>
                         ${timeBadge}
                     </div>
@@ -592,15 +736,40 @@
                 row.querySelector('.delete-ev-btn').addEventListener('click', () => deleteEventItem(dateId, ev.id));
                 modalEventsList.appendChild(row);
             });
+
+            dayTasks.forEach((task) => {
+                const style = getTaskStyle(task);
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
+                const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
+                const titleClass = task.completed ? 'line-through text-gray-500' : 'text-gray-100';
+                row.innerHTML = `
+                    <button type="button" class="toggle-modal-task flex items-center gap-2.5 flex-1 text-left min-w-0">
+                        <span class="w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${checkboxClass}">
+                            <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </span>
+                        <span class="text-sm font-medium truncate ${titleClass}">${escapeHtml(task.title)}</span>
+                    </button>
+                    <button type="button" class="delete-modal-task text-xs text-gray-400 hover:text-red-400 px-1.5 py-0.5 shrink-0">
+                        Remove
+                    </button>
+                `;
+
+                row.querySelector('.toggle-modal-task').addEventListener('click', () => toggleTaskItem(task));
+                row.querySelector('.delete-modal-task').addEventListener('click', () => deleteTaskItem(task.id));
+                modalEventsList.appendChild(row);
+            });
         }
 
-        async function createEventItem(dateId, title, time) {
+        async function createEventItem(dateId, title, time, color = 'blue') {
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl('/api/events'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ dateId, title, time }),
+                        body: JSON.stringify({ dateId, title, time, color }),
                     });
                     if (res.ok) {
                         await fetchServerState();
@@ -609,7 +778,7 @@
                 } catch {}
             }
             if (!eventsStore[dateId]) eventsStore[dateId] = [];
-            eventsStore[dateId].push({ id: `local_${Date.now()}`, dateId, title, time });
+            eventsStore[dateId].push({ id: `local_${Date.now()}`, dateId, title, time, color });
             saveLocalFallback();
             renderModalEvents(dateId);
             renderCalendar();
@@ -631,13 +800,13 @@
             renderCalendar();
         }
 
-        async function createTaskItem(title) {
+        async function createTaskItem(title, dueDate = '', priority = 'medium') {
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl('/api/tasks'), {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ title }),
+                        body: JSON.stringify({ title, dueDate, priority }),
                     });
                     if (res.ok) {
                         await fetchServerState();
@@ -645,9 +814,17 @@
                     }
                 } catch {}
             }
-            tasksList.push({ id: `local_tsk_${Date.now()}`, title, completed: false });
+            tasksList.push({
+                id: `local_tsk_${Date.now()}`,
+                title,
+                dateId: dueDate || '',
+                dueDate: dueDate || '',
+                priority,
+                completed: false,
+            });
             saveLocalFallback();
             renderTasks();
+            renderCalendar();
         }
 
         async function toggleTaskItem(task) {
@@ -667,6 +844,8 @@
             task.completed = !task.completed;
             saveLocalFallback();
             renderTasks();
+            renderCalendar();
+            if (!eventModal.classList.contains('hidden')) renderModalEvents(selectedDateId);
         }
 
         async function deleteTaskItem(id) {
@@ -682,6 +861,8 @@
             tasksList = tasksList.filter((t) => t.id !== id);
             saveLocalFallback();
             renderTasks();
+            renderCalendar();
+            if (!eventModal.classList.contains('hidden')) renderModalEvents(selectedDateId);
         }
 
         let toastTimeout;
@@ -780,6 +961,10 @@
         });
 
         // Event Listeners
+        modalModeSwitch.querySelectorAll('.mode-pill').forEach((btn) => {
+            btn.addEventListener('click', () => setModalMode(btn.dataset.mode));
+        });
+
         fabAddBtn.addEventListener('click', () => {
             const currentObj = calendarDays.find((d) => d.id === selectedDateId) || calendarDays[11];
             openEventModal(currentObj);
@@ -801,13 +986,20 @@
             newEventInput.value = '';
             newEventTime.value = '';
             if (activeTab === 'tasks') {
-                await createTaskItem(val);
+                await createTaskItem(val, '', selectedTaskPriority);
                 closeEventModal();
                 showToast('Task added');
+            } else if (modalMode === 'task') {
+                await createTaskItem(val, selectedDateId, selectedTaskPriority);
+                showToast('Task added');
             } else {
-                await createEventItem(selectedDateId, val, timeVal);
-                showToast('Event added');
+                await createEventItem(selectedDateId, val, timeVal, selectedEventColor);
+                showToast('Schedule added');
             }
+        });
+
+        window.addEventListener('resize', () => {
+            if (activeTab === 'calendar') renderCalendar();
         });
 
         document.getElementById('view-toggle-btn').addEventListener('click', () => {

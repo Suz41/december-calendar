@@ -119,6 +119,7 @@ interface EventRow {
   title: string;
   time: string;
   notes: string;
+  color?: string;
   created_at: string;
   updated_at?: string | null;
 }
@@ -135,6 +136,13 @@ interface TaskRow {
   updated_at?: string | null;
 }
 
+const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
+
+function normalizeEventColor(color: unknown): string {
+  const c = String(color ?? 'blue').toLowerCase();
+  return VALID_EVENT_COLORS.has(c) ? c : 'blue';
+}
+
 function mapEvent(row: EventRow) {
   return {
     id: row.id,
@@ -143,6 +151,7 @@ function mapEvent(row: EventRow) {
     title: row.title,
     time: row.time ?? '',
     notes: row.notes ?? '',
+    color: normalizeEventColor(row.color),
     createdAt: row.created_at,
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
   };
@@ -176,7 +185,7 @@ const calendarService = {
     return { events: rows.map(mapEvent) };
   },
 
-  async scheduleEvent(input: { date?: string; dateId?: string; title?: string; time?: string; notes?: string }) {
+  async scheduleEvent(input: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string }) {
     const cleanTitle = typeof input.title === 'string' ? input.title.trim() : '';
     if (!cleanTitle) {
       throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
@@ -192,6 +201,7 @@ const calendarService = {
       title: cleanTitle,
       time: typeof input.time === 'string' ? input.time.trim() : '',
       notes: typeof input.notes === 'string' ? input.notes.trim() : '',
+      color: normalizeEventColor(input.color),
     };
     const inserted = await pgRequest<EventRow[]>('calendar_events', {
       method: 'POST',
@@ -201,7 +211,7 @@ const calendarService = {
     return { event: mapEvent(inserted[0]) };
   },
 
-  async updateEvent(id: string, patch: { date?: string; dateId?: string; title?: string; time?: string; notes?: string } = {}) {
+  async updateEvent(id: string, patch: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string } = {}) {
     const updateBody: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (typeof patch.title === 'string' && patch.title.trim()) {
       updateBody.title = patch.title.trim();
@@ -215,6 +225,7 @@ const calendarService = {
     }
     if (typeof patch.time === 'string') updateBody.time = patch.time.trim();
     if (typeof patch.notes === 'string') updateBody.notes = patch.notes.trim();
+    if (patch.color !== undefined) updateBody.color = normalizeEventColor(patch.color);
 
     const updated = await pgRequest<EventRow[]>(`calendar_events?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
@@ -362,6 +373,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
         title: { type: 'string', description: 'Event title shown on the calendar.' },
         time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
+        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to blue).' },
         notes: { type: 'string', description: 'Optional notes.' },
       },
       additionalProperties: false,
@@ -378,6 +390,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'New date.' },
         title: { type: 'string', description: 'New title.' },
         time: { type: 'string', description: 'New time.' },
+        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
         notes: { type: 'string', description: 'New notes.' },
       },
       additionalProperties: false,
@@ -454,9 +467,9 @@ async function executeMcpTool(name: string, args: Record<string, unknown> = {}) 
     case 'list_events':
       return await calendarService.listEvents(args as { date?: string });
     case 'schedule_event':
-      return await calendarService.scheduleEvent(args as { date?: string; title?: string; time?: string; notes?: string });
+      return await calendarService.scheduleEvent(args as { date?: string; title?: string; time?: string; notes?: string; color?: string });
     case 'update_event':
-      return await calendarService.updateEvent(String(args.id ?? ''), args as { date?: string; title?: string; time?: string; notes?: string });
+      return await calendarService.updateEvent(String(args.id ?? ''), args as { date?: string; title?: string; time?: string; notes?: string; color?: string });
     case 'delete_event':
       return await calendarService.deleteEvent(String(args.id ?? ''));
     case 'list_tasks':
@@ -514,6 +527,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                     title: { type: 'string', description: 'Event title' },
                     time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
+                    color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
                     notes: { type: 'string', description: 'Optional notes' },
                   },
                 },
@@ -538,6 +552,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string' },
                     title: { type: 'string' },
                     time: { type: 'string' },
+                    color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'] },
                     notes: { type: 'string' },
                   },
                 },
