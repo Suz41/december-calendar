@@ -136,13 +136,15 @@ interface TaskRow {
   updated_at?: string | null;
 }
 
-const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
+const VALID_EVENT_COLORS = new Set(['blue', 'green', 'teal', 'yellow', 'red', 'purple', 'pink']);
 
 const EVENT_COLOR_RULES: Array<[string, RegExp]> = [
   ['red', /\b(urgent|asap|important|deadline|due|blocker|blockers|escalation|incident|on-call|on call|release|deploy|deployment|launch|hotfix|critical|outage|holiday|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/],
-  ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
+  ['pink', /\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+  ['teal', /\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|itinerary)\b/],
+  ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
   ['yellow', /\b(planning|plan|stand-up|standup|meeting|coordination|sync|weekly review|preparation|documentation|docs|backlog|allocation|ownership|retro|retrospective|grooming|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|journal)\b/],
-  ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer|movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+  ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer)\b/],
   ['blue', /\b(software|development|develop|feature|deep work|coding|code|architecture|implementation|refactor|programming|mentoring|mentor|work|office)\b/],
 ];
 
@@ -425,7 +427,7 @@ const calendarService = {
 };
 
 const COLOR_GUIDE =
-  'Work/category color (defaults to "auto"): red = urgent/blocker/release/deploy/on-call/deadline/medical, green = QA/testing/integration/bug-fix/travel/fitness, yellow = planning/stand-up/meeting/coordination/docs/backlog/study, purple = client demo/update/kickoff/roadmap/movies/social, blue = coding/development/code review/deep work.';
+  'Work/category color (defaults to "auto"): pink = movies/cinema/shows/social, teal = travel/flights/trips/commute, red = urgent/blocker/release/deploy/on-call/deadline/medical, green = QA/testing/integration/bug-fix/fitness/errands, yellow = planning/stand-up/meeting/coordination/docs/backlog/study, purple = client demo/update/kickoff/roadmap, blue = coding/development/code review/deep work.';
 
 const PRIORITY_GUIDE =
   'Task priority (defaults to "auto" based on work urgency): high (red) = urgent/blocker/release/client delivery/bug, medium (yellow) = planning/review/docs/mentoring, low (blue) = optional/admin/minor.';
@@ -455,7 +457,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
         title: { type: 'string', description: 'Event title shown on the calendar.' },
         time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
-        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'teal', 'yellow', 'red', 'purple', 'pink'], description: COLOR_GUIDE },
         notes: { type: 'string', description: 'Optional notes.' },
       },
       additionalProperties: false,
@@ -472,7 +474,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'New date.' },
         title: { type: 'string', description: 'New title.' },
         time: { type: 'string', description: 'New time.' },
-        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'teal', 'yellow', 'red', 'purple', 'pink'], description: COLOR_GUIDE },
         notes: { type: 'string', description: 'New notes.' },
       },
       additionalProperties: false,
@@ -620,7 +622,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                     title: { type: 'string', description: 'Event title' },
                     time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
-                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
+                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'teal', 'yellow', 'red', 'purple', 'pink'], description: COLOR_GUIDE },
                     notes: { type: 'string', description: 'Optional notes' },
                   },
                 },
@@ -652,7 +654,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string' },
                     title: { type: 'string' },
                     time: { type: 'string' },
-                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'] },
+                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'teal', 'yellow', 'red', 'purple', 'pink'] },
                     notes: { type: 'string' },
                   },
                 },

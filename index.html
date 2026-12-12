@@ -217,11 +217,11 @@
 
                 <!-- Mode Switch & Color / Priority Picker -->
                 <div class="flex items-center justify-between gap-2 mb-2.5">
-                    <div id="modal-mode-switch" class="inline-flex bg-[#1F1F1F] p-0.5 rounded-lg border border-white/10">
+                    <div id="modal-mode-switch" class="inline-flex shrink-0 bg-[#1F1F1F] p-0.5 rounded-lg border border-white/10">
                         <button type="button" data-mode="event" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md bg-accentBlue text-white transition-colors">Schedule</button>
                         <button type="button" data-mode="task" class="mode-pill px-2.5 py-1 text-xs font-medium rounded-md text-gray-400 hover:text-white transition-colors">Task</button>
                     </div>
-                    <div id="modal-color-picker" class="flex items-center gap-1.5">
+                    <div id="modal-color-picker" class="flex items-center justify-end flex-wrap gap-1.5 min-w-0">
                         <!-- Color / Priority chips injected via JS -->
                     </div>
                 </div>
@@ -339,51 +339,63 @@
         // Restrained solid hues for upcoming/undone; darker solid same-hue for past/completed (never near-black transparent)
         const EVENT_STYLES = {
             blue: {
-                pill: 'bg-[#3D5A80] text-[#F8FAFC]',
-                darkPill: 'bg-[#233247] text-[#94A7BF]',
-                card: 'bg-[#26384F] border-[#5B82B3]/45',
-                darkCard: 'bg-[#17212E] border-[#384C66]/35',
-                dot: 'bg-[#6E97CC]',
-                darkDot: 'bg-[#4A6280]',
+                pill: 'bg-[#3D5785] text-[#F8FAFC]',
+                darkPill: 'bg-[#23314A] text-[#94A5BF]',
+                card: 'bg-[#263652] border-[#5B7EB3]/45',
+                darkCard: 'bg-[#172030] border-[#384B66]/35',
+                dot: 'bg-[#6E93CC]',
+                darkDot: 'bg-[#4A6080]',
                 title: 'text-[#F8FAFC]',
-                darkTitle: 'text-[#94A7BF]',
-                swatch: 'bg-[#3D5A80]',
+                darkTitle: 'text-[#94A5BF]',
+                swatch: 'bg-[#3D5785]',
                 label: 'Blue',
             },
             green: {
-                pill: 'bg-[#2F6F5E] text-[#F4FAF7]',
-                darkPill: 'bg-[#1C4037] text-[#88ADA2]',
-                card: 'bg-[#1E473D] border-[#4CA68E]/45',
-                darkCard: 'bg-[#122923] border-[#2E5E52]/35',
-                dot: 'bg-[#5AB89E]',
-                darkDot: 'bg-[#3D7364]',
-                title: 'text-[#F4FAF7]',
-                darkTitle: 'text-[#88ADA2]',
-                swatch: 'bg-[#2F6F5E]',
+                pill: 'bg-[#3D6E47] text-[#F4FAF5]',
+                darkPill: 'bg-[#223F28] text-[#8CAD93]',
+                card: 'bg-[#26472D] border-[#59A668]/45',
+                darkCard: 'bg-[#152919] border-[#355E3E]/35',
+                dot: 'bg-[#68B878]',
+                darkDot: 'bg-[#44734D]',
+                title: 'text-[#F4FAF5]',
+                darkTitle: 'text-[#8CAD93]',
+                swatch: 'bg-[#3D6E47]',
                 label: 'Green',
             },
+            teal: {
+                pill: 'bg-[#276B75] text-[#F3FAFB]',
+                darkPill: 'bg-[#173D42] text-[#88AAB0]',
+                card: 'bg-[#1B464D] border-[#4CA4B0]/45',
+                darkCard: 'bg-[#10292E] border-[#2C5C63]/35',
+                dot: 'bg-[#5CB5C2]',
+                darkDot: 'bg-[#3B7078]',
+                title: 'text-[#F3FAFB]',
+                darkTitle: 'text-[#88AAB0]',
+                swatch: 'bg-[#276B75]',
+                label: 'Travel',
+            },
             yellow: {
-                pill: 'bg-[#8C6D32] text-[#FCF9F2]',
-                darkPill: 'bg-[#4D3C1D] text-[#B8A88A]',
+                pill: 'bg-[#8C6E32] text-[#FCF9F2]',
+                darkPill: 'bg-[#4D3C1D] text-[#B8A98A]',
                 card: 'bg-[#54411F] border-[#C9A359]/45',
                 darkCard: 'bg-[#2E2412] border-[#6E582E]/35',
                 dot: 'bg-[#D4AE63]',
                 darkDot: 'bg-[#826A3D]',
                 title: 'text-[#FCF9F2]',
-                darkTitle: 'text-[#B8A88A]',
-                swatch: 'bg-[#8C6D32]',
+                darkTitle: 'text-[#B8A98A]',
+                swatch: 'bg-[#8C6E32]',
                 label: 'Yellow',
             },
             red: {
-                pill: 'bg-[#8F4349] text-[#FDF6F6]',
-                darkPill: 'bg-[#4F262A] text-[#B58E91]',
-                card: 'bg-[#572A2E] border-[#CC7077]/45',
-                darkCard: 'bg-[#30181A] border-[#6E3B3F]/35',
-                dot: 'bg-[#D47980]',
-                darkDot: 'bg-[#824B4F]',
+                pill: 'bg-[#8F4242] text-[#FDF6F6]',
+                darkPill: 'bg-[#4F2525] text-[#B58D8D]',
+                card: 'bg-[#572A2A] border-[#CC7070]/45',
+                darkCard: 'bg-[#301818] border-[#6E3B3B]/35',
+                dot: 'bg-[#D47979]',
+                darkDot: 'bg-[#824B4B]',
                 title: 'text-[#FDF6F6]',
-                darkTitle: 'text-[#B58E91]',
-                swatch: 'bg-[#8F4349]',
+                darkTitle: 'text-[#B58D8D]',
+                swatch: 'bg-[#8F4242]',
                 label: 'Red',
             },
             purple: {
@@ -397,6 +409,18 @@
                 darkTitle: 'text-[#9E91B0]',
                 swatch: 'bg-[#624B82]',
                 label: 'Purple',
+            },
+            pink: {
+                pill: 'bg-[#85466B] text-[#FCF5F9]',
+                darkPill: 'bg-[#4A273C] text-[#B38BA2]',
+                card: 'bg-[#522B42] border-[#C773A4]/45',
+                darkCard: 'bg-[#2E1825] border-[#6B3D58]/35',
+                dot: 'bg-[#CF7CAD]',
+                darkDot: 'bg-[#7D4B68]',
+                title: 'text-[#FCF5F9]',
+                darkTitle: 'text-[#B38BA2]',
+                swatch: 'bg-[#85466B]',
+                label: 'Movies',
             },
         };
 
@@ -540,9 +564,11 @@
 
         const EVENT_COLOR_RULES = [
             ['red', /\b(urgent|asap|important|deadline|due|blocker|blockers|escalation|incident|on-call|on call|release|deploy|deployment|launch|hotfix|critical|outage|holiday|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/],
-            ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
+            ['pink', /\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+            ['teal', /\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|itinerary)\b/],
+            ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
             ['yellow', /\b(planning|plan|stand-up|standup|meeting|coordination|sync|weekly review|preparation|documentation|docs|backlog|allocation|ownership|retro|retrospective|grooming|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|journal)\b/],
-            ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer|movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+            ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer)\b/],
             ['blue', /\b(software|development|develop|feature|deep work|coding|code|architecture|implementation|refactor|programming|mentoring|mentor|work|office)\b/],
         ];
 
