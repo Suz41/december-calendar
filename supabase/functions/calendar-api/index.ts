@@ -120,7 +120,6 @@ interface EventRow {
   time: string;
   notes: string;
   color?: string;
-  status?: string;
   created_at: string;
   updated_at?: string | null;
 }
@@ -133,70 +132,38 @@ interface TaskRow {
   priority: string;
   notes: string;
   completed: boolean;
-  status?: string;
   created_at: string;
   updated_at?: string | null;
 }
 
-const LEGACY_TO_CATEGORY: Record<string, string> = {
-  blue: 'work',
-  green: 'personal',
-  yellow: 'important',
-  red: 'urgent',
-  purple: 'other',
-  work: 'work',
-  personal: 'personal',
-  important: 'important',
-  urgent: 'urgent',
-  other: 'other',
-};
+const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
 
-const CATEGORY_TO_LEGACY: Record<string, string> = {
-  work: 'blue',
-  personal: 'green',
-  important: 'yellow',
-  urgent: 'red',
-  other: 'purple',
-};
-
-function inferEventCategory(title: string, notes = ''): string {
+function inferEventColor(title: string, notes = ''): string {
   const text = `${title} ${notes}`.toLowerCase();
-  if (/\b(urgent|asap|deadline|due|exam|midterm|final|quiz|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
-    return 'urgent';
+  if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
+    return 'red';
   }
-  if (/\b(important|interview|presentation|demo|pitch|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|plan|planning|journal)\b/.test(text)) {
-    return 'important';
+  if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
+    return 'green';
   }
-  if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market|lunch|breakfast|brunch|coffee|dinner|family)\b/.test(text)) {
-    return 'personal';
+  if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
+    return 'purple';
   }
-  if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
-    return 'other';
+  if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
+    return 'yellow';
   }
-  return 'work';
+  return 'blue';
 }
 
-function normalizeEventCategory(categoryOrColor: unknown, title = '', notes = ''): string {
-  const raw = String(categoryOrColor ?? '').trim().toLowerCase();
-  if (!raw || raw === 'auto') {
-    return inferEventCategory(title, notes);
+function normalizeEventColor(color: unknown, title = '', notes = ''): string {
+  const c = String(color ?? '').trim().toLowerCase();
+  if (!c || c === 'auto') {
+    return inferEventColor(title, notes);
   }
-  return LEGACY_TO_CATEGORY[raw] ?? inferEventCategory(title, notes);
-}
-
-function normalizeEventStatus(status: unknown): 'active' | 'cancelled' {
-  return String(status ?? '').trim().toLowerCase() === 'cancelled' ? 'cancelled' : 'active';
-}
-
-function normalizeTaskStatus(status: unknown, completed: boolean): 'pending' | 'completed' | 'cancelled' {
-  const s = String(status ?? '').trim().toLowerCase();
-  if (s === 'cancelled') return 'cancelled';
-  if (s === 'completed' || completed) return 'completed';
-  return 'pending';
+  return VALID_EVENT_COLORS.has(c) ? c : inferEventColor(title, notes);
 }
 
 function mapEvent(row: EventRow) {
-  const category = normalizeEventCategory(row.color, row.title, row.notes ?? '');
   return {
     id: row.id,
     dateId: row.date_id,
@@ -204,16 +171,13 @@ function mapEvent(row: EventRow) {
     title: row.title,
     time: row.time ?? '',
     notes: row.notes ?? '',
-    category,
-    color: CATEGORY_TO_LEGACY[category] ?? 'blue',
-    status: normalizeEventStatus(row.status),
+    color: normalizeEventColor(row.color, row.title, row.notes ?? ''),
     createdAt: row.created_at,
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
   };
 }
 
 function mapTask(row: TaskRow) {
-  const status = normalizeTaskStatus(row.status, Boolean(row.completed));
   return {
     id: row.id,
     title: row.title,
@@ -221,8 +185,7 @@ function mapTask(row: TaskRow) {
     dueDate: row.due_date ?? '',
     priority: row.priority ?? 'medium',
     notes: row.notes ?? '',
-    completed: status === 'completed',
-    status,
+    completed: Boolean(row.completed),
     createdAt: row.created_at,
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
   };
@@ -242,7 +205,7 @@ const calendarService = {
     return { events: rows.map(mapEvent) };
   },
 
-  async scheduleEvent(input: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string; category?: string; status?: string }) {
+  async scheduleEvent(input: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string }) {
     const cleanTitle = typeof input.title === 'string' ? input.title.trim() : '';
     if (!cleanTitle) {
       throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
@@ -252,7 +215,6 @@ const calendarService = {
       throw Object.assign(new Error('Valid date is required (e.g. "2026-12-15" or "dec-15")'), { statusCode: 400 });
     }
     const cleanNotes = typeof input.notes === 'string' ? input.notes.trim() : '';
-    const resolvedCategory = normalizeEventCategory(input.category ?? input.color, cleanTitle, cleanNotes);
     const row = {
       id: `ev_${crypto.randomUUID().slice(0, 8)}`,
       date_id: norm.dateId,
@@ -260,8 +222,7 @@ const calendarService = {
       title: cleanTitle,
       time: typeof input.time === 'string' ? input.time.trim() : '',
       notes: cleanNotes,
-      color: CATEGORY_TO_LEGACY[resolvedCategory] ?? 'blue',
-      status: normalizeEventStatus(input.status),
+      color: normalizeEventColor(input.color, cleanTitle, cleanNotes),
     };
     const inserted = await pgRequest<EventRow[]>('calendar_events', {
       method: 'POST',
@@ -271,7 +232,7 @@ const calendarService = {
     return { event: mapEvent(inserted[0]) };
   },
 
-  async updateEvent(id: string, patch: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string; category?: string; status?: string } = {}) {
+  async updateEvent(id: string, patch: { date?: string; dateId?: string; title?: string; time?: string; notes?: string; color?: string } = {}) {
     const existing = await pgRequest<EventRow[]>(`calendar_events?id=eq.${encodeURIComponent(id)}&select=*`);
     if (!existing.length) {
       throw Object.assign(new Error(`Event "${id}" not found`), { statusCode: 404 });
@@ -293,12 +254,8 @@ const calendarService = {
     }
     if (typeof patch.time === 'string') updateBody.time = patch.time.trim();
     if (typeof patch.notes === 'string') updateBody.notes = nextNotes;
-    if (patch.category !== undefined || patch.color !== undefined) {
-      const resolvedCategory = normalizeEventCategory(patch.category ?? patch.color, nextTitle, nextNotes);
-      updateBody.color = CATEGORY_TO_LEGACY[resolvedCategory] ?? 'blue';
-    }
-    if (patch.status !== undefined) {
-      updateBody.status = normalizeEventStatus(patch.status);
+    if (patch.color !== undefined) {
+      updateBody.color = normalizeEventColor(patch.color, nextTitle, nextNotes);
     }
 
     const updated = await pgRequest<EventRow[]>(`calendar_events?id=eq.${encodeURIComponent(id)}`, {
@@ -337,7 +294,7 @@ const calendarService = {
     return { tasks: rows.map(mapTask) };
   },
 
-  async createTask(input: { title?: string; dueDate?: string; dateId?: string; priority?: string; notes?: string; status?: string }) {
+  async createTask(input: { title?: string; dueDate?: string; dateId?: string; priority?: string; notes?: string }) {
     const cleanTitle = typeof input.title === 'string' ? input.title.trim() : '';
     if (!cleanTitle) {
       throw Object.assign(new Error('Task title is required'), { statusCode: 400 });
@@ -347,7 +304,6 @@ const calendarService = {
     const cleanPriority = allowed.has(String(input.priority ?? '').toLowerCase())
       ? String(input.priority).toLowerCase()
       : 'medium';
-    const cleanStatus = normalizeTaskStatus(input.status, false);
 
     const row = {
       id: `tsk_${crypto.randomUUID().slice(0, 8)}`,
@@ -356,8 +312,7 @@ const calendarService = {
       due_date: norm ? norm.isoDate : '',
       priority: cleanPriority,
       notes: typeof input.notes === 'string' ? input.notes.trim() : '',
-      completed: cleanStatus === 'completed',
-      status: cleanStatus,
+      completed: false,
     };
     const inserted = await pgRequest<TaskRow[]>('calendar_tasks', {
       method: 'POST',
@@ -369,7 +324,7 @@ const calendarService = {
 
   async updateTask(
     id: string,
-    patch: { title?: string; completed?: boolean; toggle?: boolean; dueDate?: string; dateId?: string; priority?: string; notes?: string; status?: string } = {},
+    patch: { title?: string; completed?: boolean; toggle?: boolean; dueDate?: string; dateId?: string; priority?: string; notes?: string } = {},
   ) {
     const existing = await pgRequest<TaskRow[]>(`calendar_tasks?id=eq.${encodeURIComponent(id)}&select=*`);
     if (!existing.length) {
@@ -381,17 +336,10 @@ const calendarService = {
     if (typeof patch.title === 'string' && patch.title.trim()) {
       updateBody.title = patch.title.trim();
     }
-    if (patch.status !== undefined) {
-      const cleanStatus = normalizeTaskStatus(patch.status, false);
-      updateBody.status = cleanStatus;
-      updateBody.completed = cleanStatus === 'completed';
-    } else if (typeof patch.completed === 'boolean') {
+    if (typeof patch.completed === 'boolean') {
       updateBody.completed = patch.completed;
-      updateBody.status = patch.completed ? 'completed' : 'pending';
     } else if (patch.toggle === true) {
-      const nextCompleted = !current.completed;
-      updateBody.completed = nextCompleted;
-      updateBody.status = nextCompleted ? 'completed' : 'pending';
+      updateBody.completed = !current.completed;
     }
     if (patch.dueDate !== undefined || patch.dateId !== undefined) {
       const raw = patch.dueDate || patch.dateId;
@@ -452,10 +400,8 @@ const MCP_TOOLS = [
       properties: {
         date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
         title: { type: 'string', description: 'Event title shown on the calendar.' },
-        time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM" or "7:30 PM - 8:30 PM".' },
-        category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'], description: 'Event category (defaults to auto based on title/notes).' },
-        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Legacy color alias for category.' },
-        status: { type: 'string', enum: ['active', 'cancelled'], description: 'Schedule status.' },
+        time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to auto based on schedule title/notes).' },
         notes: { type: 'string', description: 'Optional notes.' },
       },
       additionalProperties: false,
@@ -472,9 +418,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'New date.' },
         title: { type: 'string', description: 'New title.' },
         time: { type: 'string', description: 'New time.' },
-        category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'], description: 'New category.' },
-        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Legacy color alias.' },
-        status: { type: 'string', enum: ['active', 'cancelled'], description: 'Set to cancelled or active.' },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
         notes: { type: 'string', description: 'New notes.' },
       },
       additionalProperties: false,
@@ -514,7 +458,6 @@ const MCP_TOOLS = [
         title: { type: 'string', description: 'Task title.' },
         dueDate: { type: 'string', description: 'Optional due date, e.g. "2026-12-12" or "dec-12".' },
         priority: { type: 'string', enum: ['low', 'medium', 'high'], description: 'Task priority.' },
-        status: { type: 'string', enum: ['pending', 'completed', 'cancelled'], description: 'Task status (defaults to pending).' },
         notes: { type: 'string', description: 'Optional task notes.' },
       },
       additionalProperties: false,
@@ -522,14 +465,13 @@ const MCP_TOOLS = [
   },
   {
     name: 'toggle_task',
-    description: 'Mark a task completed, pending, or cancelled (or toggle completion).',
+    description: 'Mark a task completed or incomplete (or toggle its state).',
     inputSchema: {
       type: 'object',
       required: ['id'],
       properties: {
         id: { type: 'string', description: 'Task ID (from list_tasks).' },
         completed: { type: 'boolean', description: 'Explicit completion status; omit to toggle.' },
-        status: { type: 'string', enum: ['pending', 'completed', 'cancelled'], description: 'Optional explicit task status.' },
       },
       additionalProperties: false,
     },
@@ -553,20 +495,19 @@ async function executeMcpTool(name: string, args: Record<string, unknown> = {}) 
     case 'list_events':
       return await calendarService.listEvents(args as { date?: string });
     case 'schedule_event':
-      return await calendarService.scheduleEvent(args as { date?: string; title?: string; time?: string; notes?: string; color?: string; category?: string; status?: string });
+      return await calendarService.scheduleEvent(args as { date?: string; title?: string; time?: string; notes?: string; color?: string });
     case 'update_event':
-      return await calendarService.updateEvent(String(args.id ?? ''), args as { date?: string; title?: string; time?: string; notes?: string; color?: string; category?: string; status?: string });
+      return await calendarService.updateEvent(String(args.id ?? ''), args as { date?: string; title?: string; time?: string; notes?: string; color?: string });
     case 'delete_event':
       return await calendarService.deleteEvent(String(args.id ?? ''));
     case 'list_tasks':
       return await calendarService.listTasks(args as { completed?: unknown; dueDate?: string });
     case 'create_task':
-      return await calendarService.createTask(args as { title?: string; dueDate?: string; priority?: string; notes?: string; status?: string });
+      return await calendarService.createTask(args as { title?: string; dueDate?: string; priority?: string; notes?: string });
     case 'toggle_task':
       return await calendarService.updateTask(String(args.id ?? ''), {
         completed: typeof args.completed === 'boolean' ? args.completed : undefined,
-        status: typeof args.status === 'string' ? args.status : undefined,
-        toggle: typeof args.completed !== 'boolean' && typeof args.status !== 'string',
+        toggle: typeof args.completed !== 'boolean',
       });
     case 'delete_task':
       return await calendarService.deleteTask(String(args.id ?? ''));
@@ -614,9 +555,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                     title: { type: 'string', description: 'Event title' },
                     time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
-                    category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'], description: 'Event category' },
-                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional legacy badge color' },
-                    status: { type: 'string', enum: ['active', 'cancelled'] },
+                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
                     notes: { type: 'string', description: 'Optional notes' },
                   },
                 },
@@ -641,9 +580,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string' },
                     title: { type: 'string' },
                     time: { type: 'string' },
-                    category: { type: 'string', enum: ['auto', 'work', 'personal', 'important', 'urgent', 'other'] },
                     color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'] },
-                    status: { type: 'string', enum: ['active', 'cancelled'] },
                     notes: { type: 'string' },
                   },
                 },
@@ -683,7 +620,6 @@ function buildOpenApiSpec() {
                     title: { type: 'string' },
                     dueDate: { type: 'string', description: 'Optional due date e.g. 2026-12-12 or dec-12' },
                     priority: { type: 'string', enum: ['low', 'medium', 'high'] },
-                    status: { type: 'string', enum: ['pending', 'completed', 'cancelled'] },
                     notes: { type: 'string' },
                   },
                 },
@@ -707,7 +643,6 @@ function buildOpenApiSpec() {
                   properties: {
                     title: { type: 'string' },
                     completed: { type: 'boolean' },
-                    status: { type: 'string', enum: ['pending', 'completed', 'cancelled'] },
                     dueDate: { type: 'string' },
                     priority: { type: 'string', enum: ['low', 'medium', 'high'] },
                     notes: { type: 'string' },
