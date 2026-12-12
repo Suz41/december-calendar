@@ -147,21 +147,40 @@ function normalizeDateInput(input) {
 
 const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
 
+const EVENT_COLOR_RULES = [
+    ['red', /\b(urgent|asap|important|deadline|due|blocker|blockers|escalation|incident|on-call|on call|release|deploy|deployment|launch|hotfix|critical|outage|holiday|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/],
+    ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
+    ['yellow', /\b(planning|plan|stand-up|standup|meeting|coordination|sync|weekly review|preparation|documentation|docs|backlog|allocation|ownership|retro|retrospective|grooming|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|journal)\b/],
+    ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer|movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+    ['blue', /\b(software|development|develop|feature|deep work|coding|code|architecture|implementation|refactor|programming|mentoring|mentor|work|office)\b/],
+];
+
+const TASK_PRIORITY_RULES = [
+    ['high', /\b(urgent|asap|important|critical|deadline|due|blocker|blockers|release|deploy|delivery|scope|bug|bugs|hotfix|client|escalation|incident|fix)\b/],
+    ['low', /\b(optional|whenever|someday|check|browse|read|reading|casual|holiday|minor|later)\b/],
+];
+
+function matchCategoryRule(text, rules, fallback) {
+    const normalized = (text || '').toLowerCase();
+    for (const [value, pattern] of rules) {
+        if (pattern.test(normalized)) return value;
+    }
+    return fallback;
+}
+
 function inferEventColor(title, notes = '') {
-    const text = `${title || ''} ${notes || ''}`.toLowerCase();
-    if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
-        return 'red';
-    }
-    if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
-        return 'green';
-    }
-    if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
-        return 'purple';
-    }
-    if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
-        return 'yellow';
-    }
-    return 'blue';
+    const fromTitle = matchCategoryRule(title, EVENT_COLOR_RULES, '');
+    return fromTitle || matchCategoryRule(notes, EVENT_COLOR_RULES, 'blue');
+}
+
+function inferTaskPriority(title, notes = '') {
+    const fromTitle = matchCategoryRule(title, TASK_PRIORITY_RULES, '');
+    return fromTitle || matchCategoryRule(notes, TASK_PRIORITY_RULES, 'medium');
+}
+
+function getDefaultTodayDateInput() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 function normalizeEventColor(color, title = '', notes = '') {
@@ -170,6 +189,14 @@ function normalizeEventColor(color, title = '', notes = '') {
         return inferEventColor(title, notes);
     }
     return VALID_EVENT_COLORS.has(c) ? c : inferEventColor(title, notes);
+}
+
+function normalizeTaskPriority(priority, title = '', notes = '') {
+    const p = String(priority || '').trim().toLowerCase();
+    if (p === 'low' || p === 'medium' || p === 'high') {
+        return p;
+    }
+    return inferTaskPriority(title, notes);
 }
 
 /**
@@ -192,7 +219,7 @@ const calendarService = {
         if (!cleanTitle) {
             throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
         }
-        const norm = normalizeDateInput(date || dateId || 'dec-10');
+        const norm = normalizeDateInput(date || dateId || getDefaultTodayDateInput());
         if (!norm) {
             throw Object.assign(new Error('Valid date is required (e.g. "2026-12-15" or "dec-15")'), { statusCode: 400 });
         }
@@ -266,16 +293,31 @@ const calendarService = {
         return { tasks: items };
     },
 
-    createTask({ title, dueDate = '', dateId = '', priority = 'medium', notes = '' }) {
+    recolorEvents() {
+        const updatedEvents = [];
+        for (const ev of store.events) {
+            const targetColor = inferEventColor(ev.title, ev.notes || '');
+            if (ev.color !== targetColor) {
+                ev.color = targetColor;
+                ev.updatedAt = new Date().toISOString();
+                updatedEvents.push(ev);
+            }
+        }
+        if (updatedEvents.length > 0) {
+            saveStore(store);
+            broadcastUpdate('events_recolored');
+        }
+        return { updatedCount: updatedEvents.length, totalEvents: store.events.length, events: updatedEvents };
+    },
+
+    createTask({ title, dueDate = '', dateId = '', priority = 'auto', notes = '' }) {
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) {
             throw Object.assign(new Error('Task title is required'), { statusCode: 400 });
         }
+        const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
         const norm = (dueDate || dateId) ? normalizeDateInput(dueDate || dateId) : null;
-        const allowedPriorities = new Set(['low', 'medium', 'high']);
-        const cleanPriority = allowedPriorities.has(String(priority).toLowerCase())
-            ? String(priority).toLowerCase()
-            : 'medium';
+        const cleanPriority = normalizeTaskPriority(priority, cleanTitle, cleanNotes);
 
         const task = {
             id: `tsk_${crypto.randomUUID().slice(0, 8)}`,
@@ -283,7 +325,7 @@ const calendarService = {
             dateId: norm ? norm.dateId : '',
             dueDate: norm ? norm.isoDate : '',
             priority: cleanPriority,
-            notes: typeof notes === 'string' ? notes.trim() : '',
+            notes: cleanNotes,
             completed: false,
             createdAt: new Date().toISOString(),
         };
@@ -321,8 +363,8 @@ const calendarService = {
                 }
             }
         }
-        if (typeof patch.priority === 'string' && ['low', 'medium', 'high'].includes(patch.priority.toLowerCase())) {
-            next.priority = patch.priority.toLowerCase();
+        if (patch.priority !== undefined) {
+            next.priority = normalizeTaskPriority(patch.priority, next.title, next.notes || '');
         }
         if (typeof patch.notes === 'string') next.notes = patch.notes.trim();
         next.updatedAt = new Date().toISOString();
@@ -344,13 +386,22 @@ const calendarService = {
     },
 };
 
+const COLOR_GUIDE =
+    'Work/category color (defaults to "auto"): red = urgent/blocker/release/deploy/on-call/deadline/medical, green = QA/testing/integration/bug-fix/travel/fitness, yellow = planning/stand-up/meeting/coordination/docs/backlog/study, purple = client demo/update/kickoff/roadmap/movies/social, blue = coding/development/code review/deep work.';
+
+const PRIORITY_GUIDE =
+    'Task priority (defaults to "auto" based on work urgency): high (red) = urgent/blocker/release/client delivery/bug, medium (yellow) = planning/review/docs/mentoring, low (blue) = optional/admin/minor.';
+
+const MCP_INSTRUCTIONS =
+    `December Calendar MCP: Use color="auto" (or omit) on schedule_event/update_event and priority="auto" (or omit) on create_task so items are automatically color-coded by work type. ${COLOR_GUIDE} ${PRIORITY_GUIDE} Use recolor_events to re-apply work category colors to existing events.`;
+
 /**
  * MCP Tool definitions shared across tools/list and tools/call.
  */
 const MCP_TOOLS = [
     {
         name: 'list_events',
-        description: 'List scheduled calendar events. Optionally filter by date (e.g. "2026-12-10" or "dec-10").',
+        description: 'List scheduled calendar events. Optionally filter by date (e.g. "2026-12-12" or "dec-12").',
         inputSchema: {
             type: 'object',
             properties: {
@@ -361,7 +412,7 @@ const MCP_TOOLS = [
     },
     {
         name: 'schedule_event',
-        description: 'Schedule a new event on the December calendar.',
+        description: `Schedule a new event on the calendar. ${COLOR_GUIDE}`,
         inputSchema: {
             type: 'object',
             required: ['date', 'title'],
@@ -369,7 +420,7 @@ const MCP_TOOLS = [
                 date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
                 title: { type: 'string', description: 'Event title shown on the calendar.' },
                 time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
-                color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to blue).' },
+                color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
                 notes: { type: 'string', description: 'Optional notes.' },
             },
             additionalProperties: false,
@@ -377,7 +428,7 @@ const MCP_TOOLS = [
     },
     {
         name: 'update_event',
-        description: 'Update an existing scheduled calendar event by its ID.',
+        description: `Update an existing scheduled calendar event by its ID. Pass color="auto" to recalculate color by work type. ${COLOR_GUIDE}`,
         inputSchema: {
             type: 'object',
             required: ['id'],
@@ -386,9 +437,18 @@ const MCP_TOOLS = [
                 date: { type: 'string', description: 'New date.' },
                 title: { type: 'string', description: 'New title.' },
                 time: { type: 'string', description: 'New time.' },
-                color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
+                color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
                 notes: { type: 'string', description: 'New notes.' },
             },
+            additionalProperties: false,
+        },
+    },
+    {
+        name: 'recolor_events',
+        description: 'Re-apply automatic work and activity category colors across all scheduled calendar events.',
+        inputSchema: {
+            type: 'object',
+            properties: {},
             additionalProperties: false,
         },
     },
@@ -418,14 +478,14 @@ const MCP_TOOLS = [
     },
     {
         name: 'create_task',
-        description: 'Create a new task in the calendar Tasks list.',
+        description: `Create a new task in the calendar Tasks list. ${PRIORITY_GUIDE}`,
         inputSchema: {
             type: 'object',
             required: ['title'],
             properties: {
                 title: { type: 'string', description: 'Task title.' },
                 dueDate: { type: 'string', description: 'Optional due date, e.g. "2026-12-12" or "dec-12".' },
-                priority: { type: 'string', enum: ['low', 'medium', 'high'], description: 'Task priority.' },
+                priority: { type: 'string', enum: ['auto', 'low', 'medium', 'high'], description: PRIORITY_GUIDE },
                 notes: { type: 'string', description: 'Optional task notes.' },
             },
             additionalProperties: false,
@@ -466,6 +526,8 @@ function executeMcpTool(name, args = {}) {
             return calendarService.scheduleEvent(args);
         case 'update_event':
             return calendarService.updateEvent(args.id, args);
+        case 'recolor_events':
+            return calendarService.recolorEvents();
         case 'delete_event':
             return calendarService.deleteEvent(args.id);
         case 'list_tasks':
@@ -534,7 +596,7 @@ function buildOpenApiSpec(req) {
                                         date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                                         title: { type: 'string', description: 'Event title' },
                                         time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
-                                        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
+                                        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
                                         notes: { type: 'string', description: 'Optional notes' },
                                     },
                                 },
@@ -542,6 +604,13 @@ function buildOpenApiSpec(req) {
                         },
                     },
                     responses: { '201': { description: 'Created event' } },
+                },
+            },
+            '/api/events/recolor': {
+                post: {
+                    operationId: 'recolorEvents',
+                    summary: 'Re-apply automatic work category colors to existing events',
+                    responses: { '200': { description: 'Recolored events summary' } },
                 },
             },
             '/api/events/{id}': {
@@ -559,7 +628,7 @@ function buildOpenApiSpec(req) {
                                         date: { type: 'string' },
                                         title: { type: 'string' },
                                         time: { type: 'string' },
-                                        color: { type: 'string', enum: ['blue', 'green', 'yellow', 'red', 'purple'] },
+                                        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
                                         notes: { type: 'string' },
                                     },
                                 },
@@ -598,7 +667,7 @@ function buildOpenApiSpec(req) {
                                     properties: {
                                         title: { type: 'string' },
                                         dueDate: { type: 'string', description: 'Optional due date e.g. 2026-12-12 or dec-12' },
-                                        priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+                                        priority: { type: 'string', enum: ['auto', 'low', 'medium', 'high'], description: PRIORITY_GUIDE },
                                         notes: { type: 'string' },
                                     },
                                 },
@@ -623,7 +692,7 @@ function buildOpenApiSpec(req) {
                                         title: { type: 'string' },
                                         completed: { type: 'boolean' },
                                         dueDate: { type: 'string' },
-                                        priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+                                        priority: { type: 'string', enum: ['auto', 'low', 'medium', 'high'], description: PRIORITY_GUIDE },
                                         notes: { type: 'string' },
                                     },
                                 },
@@ -732,6 +801,7 @@ function handleRpcMessage(msg) {
                         name: 'december-calendar-mcp',
                         version: '1.0.0',
                     },
+                    instructions: MCP_INSTRUCTIONS,
                 });
             }
             case 'ping':
@@ -882,6 +952,10 @@ async function handleApiRequest(req, res, url) {
             const body = await readJsonBody(req);
             return sendJson(res, 201, calendarService.scheduleEvent(body));
         }
+    }
+
+    if (pathname === '/api/events/recolor' && req.method === 'POST') {
+        return sendJson(res, 200, calendarService.recolorEvents());
     }
 
     const eventMatch = /^\/api\/events\/([^/]+)$/.exec(pathname);

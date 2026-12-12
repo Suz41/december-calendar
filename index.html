@@ -538,21 +538,25 @@
             } catch {}
         }
 
+        const EVENT_COLOR_RULES = [
+            ['red', /\b(urgent|asap|important|deadline|due|blocker|blockers|escalation|incident|on-call|on call|release|deploy|deployment|launch|hotfix|critical|outage|holiday|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/],
+            ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
+            ['yellow', /\b(planning|plan|stand-up|standup|meeting|coordination|sync|weekly review|preparation|documentation|docs|backlog|allocation|ownership|retro|retrospective|grooming|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|journal)\b/],
+            ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer|movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+            ['blue', /\b(software|development|develop|feature|deep work|coding|code|architecture|implementation|refactor|programming|mentoring|mentor|work|office)\b/],
+        ];
+
+        function matchCategoryRule(text, rules, fallback) {
+            const normalized = (text || '').toLowerCase();
+            for (const [value, pattern] of rules) {
+                if (pattern.test(normalized)) return value;
+            }
+            return fallback;
+        }
+
         function inferEventColor(title, notes = '') {
-            const text = `${title || ''} ${notes || ''}`.toLowerCase();
-            if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
-                return 'red';
-            }
-            if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
-                return 'green';
-            }
-            if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
-                return 'purple';
-            }
-            if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
-                return 'yellow';
-            }
-            return 'blue';
+            const fromTitle = matchCategoryRule(title, EVENT_COLOR_RULES, '');
+            return fromTitle || matchCategoryRule(notes, EVENT_COLOR_RULES, 'blue');
         }
 
         function parseEventClockEndMinutes(timeStr) {

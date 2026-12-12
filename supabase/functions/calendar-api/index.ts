@@ -138,21 +138,40 @@ interface TaskRow {
 
 const VALID_EVENT_COLORS = new Set(['blue', 'green', 'yellow', 'red', 'purple']);
 
+const EVENT_COLOR_RULES: Array<[string, RegExp]> = [
+  ['red', /\b(urgent|asap|important|deadline|due|blocker|blockers|escalation|incident|on-call|on call|release|deploy|deployment|launch|hotfix|critical|outage|holiday|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/],
+  ['green', /\b(qa|test|testing|integration|bug|bugs|bugfix|debug|fix|fixes|verify|verification|audit|security|devops|ops|monitor|travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/],
+  ['yellow', /\b(planning|plan|stand-up|standup|meeting|coordination|sync|weekly review|preparation|documentation|docs|backlog|allocation|ownership|retro|retrospective|grooming|study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|journal)\b/],
+  ['purple', /\b(client|demo|showcase|feedback|stakeholder|kickoff|monthly close|roadmap|presentation|customer|movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/],
+  ['blue', /\b(software|development|develop|feature|deep work|coding|code|architecture|implementation|refactor|programming|mentoring|mentor|work|office)\b/],
+];
+
+const TASK_PRIORITY_RULES: Array<[string, RegExp]> = [
+  ['high', /\b(urgent|asap|important|critical|deadline|due|blocker|blockers|release|deploy|delivery|scope|bug|bugs|hotfix|client|escalation|incident|fix)\b/],
+  ['low', /\b(optional|whenever|someday|check|browse|read|reading|casual|holiday|minor|later)\b/],
+];
+
+function matchCategoryRule(text: string, rules: Array<[string, RegExp]>, fallback: string): string {
+  const normalized = (text || '').toLowerCase();
+  for (const [value, pattern] of rules) {
+    if (pattern.test(normalized)) return value;
+  }
+  return fallback;
+}
+
 function inferEventColor(title: string, notes = ''): string {
-  const text = `${title} ${notes}`.toLowerCase();
-  if (/\b(urgent|asap|important|deadline|due|exam|midterm|final|quiz|interview|doctor|dentist|hospital|clinic|medical|checkup|therapy|emergency|bill|bills|rent|tax|payment|invoice|submit|submission)\b/.test(text)) {
-    return 'red';
-  }
-  if (/\b(travel|trip|flight|train|bus|metro|cab|uber|ola|drive|commute|airport|station|hotel|vacation|gym|workout|exercise|run|running|jog|yoga|swim|cycling|walk|hike|sport|match|errand|groceries|grocery|shopping|market)\b/.test(text)) {
-    return 'green';
-  }
-  if (/\b(movie|movies|cinema|film|imax|theatrical|avengers|dune|show|series|episode|watch|netflix|concert|gig|music|festival|game|gaming|party|dinner|date|birthday|wedding|anniversary|hangout|outing|club|theater|theatre)\b/.test(text)) {
-    return 'purple';
-  }
-  if (/\b(study|class|lecture|course|workshop|seminar|homework|assignment|tutorial|read|reading|book|learn|practice|revision|lunch|breakfast|brunch|coffee|tea|cafe|snack|meal|cook|plan|planning|journal)\b/.test(text)) {
-    return 'yellow';
-  }
-  return 'blue';
+  const fromTitle = matchCategoryRule(title, EVENT_COLOR_RULES, '');
+  return fromTitle || matchCategoryRule(notes, EVENT_COLOR_RULES, 'blue');
+}
+
+function inferTaskPriority(title: string, notes = ''): string {
+  const fromTitle = matchCategoryRule(title, TASK_PRIORITY_RULES, '');
+  return fromTitle || matchCategoryRule(notes, TASK_PRIORITY_RULES, 'medium');
+}
+
+function getDefaultTodayDateInput(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 function normalizeEventColor(color: unknown, title = '', notes = ''): string {
@@ -161,6 +180,14 @@ function normalizeEventColor(color: unknown, title = '', notes = ''): string {
     return inferEventColor(title, notes);
   }
   return VALID_EVENT_COLORS.has(c) ? c : inferEventColor(title, notes);
+}
+
+function normalizeTaskPriority(priority: unknown, title = '', notes = ''): string {
+  const p = String(priority ?? '').trim().toLowerCase();
+  if (p === 'low' || p === 'medium' || p === 'high') {
+    return p;
+  }
+  return inferTaskPriority(title, notes);
 }
 
 function mapEvent(row: EventRow) {
@@ -210,7 +237,7 @@ const calendarService = {
     if (!cleanTitle) {
       throw Object.assign(new Error('Event title is required'), { statusCode: 400 });
     }
-    const norm = normalizeDateInput(input.date || input.dateId || 'dec-10');
+    const norm = normalizeDateInput(input.date || input.dateId || getDefaultTodayDateInput());
     if (!norm) {
       throw Object.assign(new Error('Valid date is required (e.g. "2026-12-15" or "dec-15")'), { statusCode: 400 });
     }
@@ -294,16 +321,31 @@ const calendarService = {
     return { tasks: rows.map(mapTask) };
   },
 
+  async recolorEvents() {
+    const rows = await pgRequest<EventRow[]>('calendar_events?select=*&order=date.asc,created_at.asc');
+    const updatedEvents = [];
+    for (const row of rows) {
+      const targetColor = inferEventColor(row.title, row.notes ?? '');
+      if (row.color !== targetColor) {
+        const patched = await pgRequest<EventRow[]>(`calendar_events?id=eq.${encodeURIComponent(row.id)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ color: targetColor, updated_at: new Date().toISOString() }),
+        });
+        updatedEvents.push(mapEvent(patched[0]));
+      }
+    }
+    return { updatedCount: updatedEvents.length, totalEvents: rows.length, events: updatedEvents };
+  },
+
   async createTask(input: { title?: string; dueDate?: string; dateId?: string; priority?: string; notes?: string }) {
     const cleanTitle = typeof input.title === 'string' ? input.title.trim() : '';
     if (!cleanTitle) {
       throw Object.assign(new Error('Task title is required'), { statusCode: 400 });
     }
+    const cleanNotes = typeof input.notes === 'string' ? input.notes.trim() : '';
     const norm = (input.dueDate || input.dateId) ? normalizeDateInput(input.dueDate || input.dateId) : null;
-    const allowed = new Set(['low', 'medium', 'high']);
-    const cleanPriority = allowed.has(String(input.priority ?? '').toLowerCase())
-      ? String(input.priority).toLowerCase()
-      : 'medium';
+    const cleanPriority = normalizeTaskPriority(input.priority, cleanTitle, cleanNotes);
 
     const row = {
       id: `tsk_${crypto.randomUUID().slice(0, 8)}`,
@@ -311,7 +353,7 @@ const calendarService = {
       date_id: norm ? norm.dateId : '',
       due_date: norm ? norm.isoDate : '',
       priority: cleanPriority,
-      notes: typeof input.notes === 'string' ? input.notes.trim() : '',
+      notes: cleanNotes,
       completed: false,
     };
     const inserted = await pgRequest<TaskRow[]>('calendar_tasks', {
@@ -333,8 +375,11 @@ const calendarService = {
     const current = existing[0];
     const updateBody: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
+    const nextTitle = (typeof patch.title === 'string' && patch.title.trim()) ? patch.title.trim() : current.title;
+    const nextNotes = typeof patch.notes === 'string' ? patch.notes.trim() : (current.notes ?? '');
+
     if (typeof patch.title === 'string' && patch.title.trim()) {
-      updateBody.title = patch.title.trim();
+      updateBody.title = nextTitle;
     }
     if (typeof patch.completed === 'boolean') {
       updateBody.completed = patch.completed;
@@ -354,10 +399,10 @@ const calendarService = {
         }
       }
     }
-    if (typeof patch.priority === 'string' && ['low', 'medium', 'high'].includes(patch.priority.toLowerCase())) {
-      updateBody.priority = patch.priority.toLowerCase();
+    if (patch.priority !== undefined) {
+      updateBody.priority = normalizeTaskPriority(patch.priority, nextTitle, nextNotes);
     }
-    if (typeof patch.notes === 'string') updateBody.notes = patch.notes.trim();
+    if (typeof patch.notes === 'string') updateBody.notes = nextNotes;
 
     const updated = await pgRequest<TaskRow[]>(`calendar_tasks?id=eq.${encodeURIComponent(id)}`, {
       method: 'PATCH',
@@ -379,10 +424,19 @@ const calendarService = {
   },
 };
 
+const COLOR_GUIDE =
+  'Work/category color (defaults to "auto"): red = urgent/blocker/release/deploy/on-call/deadline/medical, green = QA/testing/integration/bug-fix/travel/fitness, yellow = planning/stand-up/meeting/coordination/docs/backlog/study, purple = client demo/update/kickoff/roadmap/movies/social, blue = coding/development/code review/deep work.';
+
+const PRIORITY_GUIDE =
+  'Task priority (defaults to "auto" based on work urgency): high (red) = urgent/blocker/release/client delivery/bug, medium (yellow) = planning/review/docs/mentoring, low (blue) = optional/admin/minor.';
+
+const MCP_INSTRUCTIONS =
+  `December Calendar MCP: Use color="auto" (or omit) on schedule_event/update_event and priority="auto" (or omit) on create_task so items are automatically color-coded by work type. ${COLOR_GUIDE} ${PRIORITY_GUIDE} Use recolor_events to re-apply work category colors to existing events.`;
+
 const MCP_TOOLS = [
   {
     name: 'list_events',
-    description: 'List scheduled calendar events. Optionally filter by date (e.g. "2026-12-10" or "dec-10").',
+    description: 'List scheduled calendar events. Optionally filter by date (e.g. "2026-12-12" or "dec-12").',
     inputSchema: {
       type: 'object',
       properties: {
@@ -393,7 +447,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'schedule_event',
-    description: 'Schedule a new event on the December calendar.',
+    description: `Schedule a new event on the calendar. ${COLOR_GUIDE}`,
     inputSchema: {
       type: 'object',
       required: ['date', 'title'],
@@ -401,7 +455,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
         title: { type: 'string', description: 'Event title shown on the calendar.' },
         time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
-        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color (defaults to auto based on schedule title/notes).' },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
         notes: { type: 'string', description: 'Optional notes.' },
       },
       additionalProperties: false,
@@ -409,7 +463,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'update_event',
-    description: 'Update an existing scheduled calendar event by its ID.',
+    description: `Update an existing scheduled calendar event by its ID. Pass color="auto" to recalculate color by work type. ${COLOR_GUIDE}`,
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -418,9 +472,18 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'New date.' },
         title: { type: 'string', description: 'New title.' },
         time: { type: 'string', description: 'New time.' },
-        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'New badge color.' },
+        color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
         notes: { type: 'string', description: 'New notes.' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'recolor_events',
+    description: 'Re-apply automatic work and activity category colors across all scheduled calendar events.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
       additionalProperties: false,
     },
   },
@@ -450,14 +513,14 @@ const MCP_TOOLS = [
   },
   {
     name: 'create_task',
-    description: 'Create a new task in the calendar Tasks list.',
+    description: `Create a new task in the calendar Tasks list. ${PRIORITY_GUIDE}`,
     inputSchema: {
       type: 'object',
       required: ['title'],
       properties: {
         title: { type: 'string', description: 'Task title.' },
         dueDate: { type: 'string', description: 'Optional due date, e.g. "2026-12-12" or "dec-12".' },
-        priority: { type: 'string', enum: ['low', 'medium', 'high'], description: 'Task priority.' },
+        priority: { type: 'string', enum: ['auto', 'low', 'medium', 'high'], description: PRIORITY_GUIDE },
         notes: { type: 'string', description: 'Optional task notes.' },
       },
       additionalProperties: false,
@@ -498,6 +561,8 @@ async function executeMcpTool(name: string, args: Record<string, unknown> = {}) 
       return await calendarService.scheduleEvent(args as { date?: string; title?: string; time?: string; notes?: string; color?: string });
     case 'update_event':
       return await calendarService.updateEvent(String(args.id ?? ''), args as { date?: string; title?: string; time?: string; notes?: string; color?: string });
+    case 'recolor_events':
+      return await calendarService.recolorEvents();
     case 'delete_event':
       return await calendarService.deleteEvent(String(args.id ?? ''));
     case 'list_tasks':
@@ -555,7 +620,7 @@ function buildOpenApiSpec() {
                     date: { type: 'string', description: 'Date like 2026-12-15 or dec-15' },
                     title: { type: 'string', description: 'Event title' },
                     time: { type: 'string', description: 'Optional time e.g. 7:30 PM' },
-                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: 'Optional badge color' },
+                    color: { type: 'string', enum: ['auto', 'blue', 'green', 'yellow', 'red', 'purple'], description: COLOR_GUIDE },
                     notes: { type: 'string', description: 'Optional notes' },
                   },
                 },
@@ -563,6 +628,13 @@ function buildOpenApiSpec() {
             },
           },
           responses: { '201': { description: 'Created event' } },
+        },
+      },
+      '/api/events/recolor': {
+        post: {
+          operationId: 'recolorEvents',
+          summary: 'Re-apply automatic work category colors to existing events',
+          responses: { '200': { description: 'Recolored events summary' } },
         },
       },
       '/api/events/{id}': {
@@ -619,7 +691,7 @@ function buildOpenApiSpec() {
                   properties: {
                     title: { type: 'string' },
                     dueDate: { type: 'string', description: 'Optional due date e.g. 2026-12-12 or dec-12' },
-                    priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+                    priority: { type: 'string', enum: ['auto', 'low', 'medium', 'high'], description: PRIORITY_GUIDE },
                     notes: { type: 'string' },
                   },
                 },
@@ -644,7 +716,7 @@ function buildOpenApiSpec() {
                     title: { type: 'string' },
                     completed: { type: 'boolean' },
                     dueDate: { type: 'string' },
-                    priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+                    priority: { type: 'string', enum: ['auto', 'low', 'medium', 'high'], description: PRIORITY_GUIDE },
                     notes: { type: 'string' },
                   },
                 },
@@ -699,6 +771,7 @@ async function handleRpcMessage(msg: Record<string, unknown>) {
           protocolVersion: params.protocolVersion || '2025-03-26',
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'december-calendar-mcp', version: '1.0.0' },
+          instructions: MCP_INSTRUCTIONS,
         });
       }
       case 'ping':
@@ -840,6 +913,10 @@ Deno.serve(async (req: Request) => {
         const body = await req.json().catch(() => ({}));
         return jsonResponse(201, await calendarService.scheduleEvent(body));
       }
+    }
+
+    if (subPath === '/api/events/recolor' && req.method === 'POST') {
+      return jsonResponse(200, await calendarService.recolorEvents());
     }
 
     const eventMatch = /^\/api\/events\/([^/]+)$/.exec(subPath);
