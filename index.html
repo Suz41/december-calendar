@@ -226,24 +226,32 @@
                     </div>
                 </div>
 
-                <!-- Add New Event / Task Input -->
+                <!-- Add / Edit Event or Task Form -->
                 <form id="add-event-form" class="space-y-2">
-                    <div class="flex gap-2">
-                        <input
-                            type="text"
-                            id="new-event-input"
-                            placeholder="Add schedule..."
-                            class="flex-1 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-4 py-3 border border-white/10 focus:outline-none focus:border-accentBlue min-w-0"
-                            autocomplete="off"
-                        >
+                    <input
+                        type="text"
+                        id="new-event-input"
+                        placeholder="Add schedule..."
+                        class="w-full bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-4 py-2.5 border border-white/10 focus:outline-none focus:border-accentBlue min-w-0"
+                        autocomplete="off"
+                    >
+                    <div class="flex items-center gap-2">
+                        <select
+                            id="modal-date-select"
+                            aria-label="Date"
+                            class="flex-1 min-w-0 bg-[#1F1F1F] text-gray-200 text-xs rounded-xl px-3 py-2.5 border border-white/10 focus:outline-none focus:border-accentBlue"
+                        ></select>
                         <input
                             type="text"
                             id="new-event-time"
                             placeholder="Time"
-                            class="w-20 bg-[#1F1F1F] text-white placeholder-gray-500 text-sm rounded-xl px-2.5 py-3 border border-white/10 focus:outline-none focus:border-accentBlue"
+                            class="w-24 shrink-0 bg-[#1F1F1F] text-white placeholder-gray-500 text-xs rounded-xl px-3 py-2.5 border border-white/10 focus:outline-none focus:border-accentBlue"
                             autocomplete="off"
                         >
-                        <button type="submit" class="bg-accentBlue hover:bg-[#3b67eb] text-white font-medium text-sm px-4 py-3 rounded-xl transition-colors shrink-0">
+                        <button type="button" id="modal-cancel-edit-btn" class="hidden shrink-0 bg-[#262626] hover:bg-[#323232] text-gray-300 font-medium text-xs px-3 py-2.5 rounded-xl transition-colors">
+                            Cancel
+                        </button>
+                        <button type="submit" id="modal-submit-btn" class="shrink-0 bg-accentBlue hover:bg-[#3b67eb] text-white font-medium text-xs px-4 py-2.5 rounded-xl transition-colors">
                             Add
                         </button>
                     </div>
@@ -470,6 +478,7 @@
         let modalMode = 'event'; // 'event' | 'task'
         let selectedEventColor = 'auto';
         let selectedTaskPriority = 'medium';
+        let editingItem = null; // { kind: 'event' | 'task', id: string, originalDateId: string } | null
         let eventsStore = {};
         let tasksList = [];
         let backendAvailable = true;
@@ -491,10 +500,29 @@
         const modalModeSwitch = document.getElementById('modal-mode-switch');
         const modalColorPicker = document.getElementById('modal-color-picker');
         const addEventForm = document.getElementById('add-event-form');
+        const modalDateSelect = document.getElementById('modal-date-select');
+        const modalCancelEditBtn = document.getElementById('modal-cancel-edit-btn');
+        const modalSubmitBtn = document.getElementById('modal-submit-btn');
         const newEventInput = document.getElementById('new-event-input');
         const newEventTime = document.getElementById('new-event-time');
         const toastMsg = document.getElementById('toast-msg');
         const connectFullscreenBtn = document.getElementById('connect-fullscreen-btn');
+
+        /** Maps any dateId or ISO date (including Nov 29-30 and Jan 1-2) to its grid cell id. */
+        function normalizeGridDateId(dateIdOrIso, fallback = '') {
+            const raw = String(dateIdOrIso || '').trim().toLowerCase();
+            if (!raw) return fallback;
+            if (calendarDays.some((d) => d.id === raw)) return raw;
+            const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+            if (iso) {
+                const mon = Number(iso[2]);
+                const day = Number(iso[3]);
+                if (mon === 11 && (day === 29 || day === 30)) return `nov-${day}`;
+                if (mon === 12 && day >= 1 && day <= 31) return `dec-${day}`;
+                if (mon === 1 && (day === 1 || day === 2)) return `jan-${day}`;
+            }
+            return fallback;
+        }
 
         /**
          * Groups flat API event objects by dateId for quick cell lookup.
@@ -502,12 +530,17 @@
         function applyStateFromArrays(events, tasks) {
             const grouped = {};
             for (const ev of events || []) {
-                const key = ev.dateId || getDefaultDateObj().id;
+                const key = normalizeGridDateId(ev.dateId || ev.date, getDefaultDateObj().id);
                 if (!grouped[key]) grouped[key] = [];
-                grouped[key].push(ev);
+                grouped[key].push({ ...ev, dateId: key });
             }
             eventsStore = grouped;
-            tasksList = Array.isArray(tasks) ? tasks : [];
+            tasksList = Array.isArray(tasks)
+                ? tasks.map((t) => {
+                    const resolved = normalizeGridDateId(t.dateId || t.dueDate, '');
+                    return resolved ? { ...t, dateId: resolved } : t;
+                })
+                : [];
             saveLocalFallback();
             renderCalendar();
             renderTasks();
@@ -717,7 +750,7 @@
                 } else if (item.isCurrentMonth) {
                     circleClasses += 'text-[#F1F1F1] group-hover:bg-white/10';
                 } else {
-                    circleClasses += 'text-[#626262] group-hover:bg-white/5';
+                    circleClasses += 'text-[#8F8F8F] group-hover:bg-white/10';
                 }
 
                 circle.className = circleClasses;
@@ -806,10 +839,14 @@
                         <span class="text-sm font-medium truncate ${titleClass}">${escapeHtml(task.title)}</span>
                         ${dueLabel}
                     </button>
-                    <button type="button" class="delete-task-btn text-xs text-gray-500 hover:text-red-400 px-2 py-1 shrink-0">Remove</button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" class="edit-task-btn text-xs text-white/80 hover:text-white px-2 py-1">Edit</button>
+                        <button type="button" class="delete-task-btn text-xs text-white/60 hover:text-red-300 px-2 py-1">Remove</button>
+                    </div>
                 `;
 
                 row.querySelector('.toggle-task-btn').addEventListener('click', () => toggleTaskItem(task));
+                row.querySelector('.edit-task-btn').addEventListener('click', () => startEditTask(task));
                 row.querySelector('.delete-task-btn').addEventListener('click', () => deleteTaskItem(task.id));
                 tasksListEl.appendChild(row);
             });
@@ -860,6 +897,45 @@
             }
         }
 
+        const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        function formatCalendarHeading(dateObj) {
+            const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const idx = calendarDays.findIndex((d) => d.id === dateObj.id);
+            const weekdayName = weekdays[(idx >= 0 ? idx : 0) % 7];
+            return `${weekdayName}, ${dateObj.month} ${dateObj.day}`;
+        }
+
+        function populateModalDateOptions(includeNoDate, selectedVal) {
+            modalDateSelect.innerHTML = '';
+            if (includeNoDate) {
+                const noneOpt = document.createElement('option');
+                noneOpt.value = '';
+                noneOpt.textContent = 'No due date';
+                modalDateSelect.appendChild(noneOpt);
+            }
+            calendarDays.forEach((d, idx) => {
+                const opt = document.createElement('option');
+                opt.value = d.id;
+                opt.textContent = `${SHORT_WEEKDAYS[idx % 7]}, ${d.month} ${d.day}`;
+                modalDateSelect.appendChild(opt);
+            });
+            const normalized = normalizeGridDateId(selectedVal, '');
+            modalDateSelect.value = includeNoDate && !normalized ? '' : (normalized || selectedDateId);
+        }
+
+        function resetModalForm(defaultDate = selectedDateId) {
+            editingItem = null;
+            newEventInput.value = '';
+            newEventTime.value = '';
+            modalSubmitBtn.textContent = 'Add';
+            modalCancelEditBtn.classList.add('hidden');
+            if (activeTab !== 'tasks') {
+                modalModeSwitch.classList.remove('hidden');
+            }
+            populateModalDateOptions(modalMode === 'task', defaultDate);
+        }
+
         function setModalMode(mode) {
             modalMode = mode;
             modalModeSwitch.querySelectorAll('.mode-pill').forEach((btn) => {
@@ -869,12 +945,15 @@
                 btn.classList.toggle('text-gray-400', !active);
             });
             if (mode === 'task') {
-                newEventInput.placeholder = activeTab === 'tasks' ? 'Add task...' : 'Add task for this day...';
+                newEventInput.placeholder = editingItem ? 'Edit task...' : (activeTab === 'tasks' ? 'Add task...' : 'Add task for this day...');
                 newEventTime.classList.add('hidden');
             } else {
-                newEventInput.placeholder = 'Add schedule...';
+                newEventInput.placeholder = editingItem ? 'Edit schedule...' : 'Add schedule...';
                 newEventTime.classList.remove('hidden');
             }
+            const currentSelectVal = modalDateSelect.value;
+            const fallbackDate = mode === 'task' && activeTab === 'tasks' && !editingItem ? '' : (currentSelectVal || selectedDateId);
+            populateModalDateOptions(mode === 'task', fallbackDate);
             renderModalColorPicker();
         }
 
@@ -905,6 +984,14 @@
             }
         }
 
+        function showModalSheet() {
+            eventModal.classList.remove('hidden');
+            eventModal.classList.add('flex');
+            requestAnimationFrame(() => {
+                eventModalSheet.classList.remove('translate-y-full');
+            });
+        }
+
         /**
          * Opens the bottom sheet modal for the currently selected date or task creation
          */
@@ -914,24 +1001,59 @@
                 modalEventsList.innerHTML = '';
                 modalModeSwitch.classList.add('hidden');
                 setModalMode('task');
+                resetModalForm('');
             } else {
-                const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-                const idx = calendarDays.findIndex((d) => d.id === dateObj.id);
-                const weekdayName = weekdays[(idx >= 0 ? idx : 0) % 7];
-                modalDateHeading.textContent = `${weekdayName}, ${dateObj.month} ${dateObj.day}`;
+                modalDateHeading.textContent = formatCalendarHeading(dateObj);
                 modalModeSwitch.classList.remove('hidden');
                 setModalMode('event');
+                resetModalForm(dateObj.id);
                 renderModalEvents(dateObj.id);
             }
+            showModalSheet();
+        }
 
-            eventModal.classList.remove('hidden');
-            eventModal.classList.add('flex');
-            requestAnimationFrame(() => {
-                eventModalSheet.classList.remove('translate-y-full');
-            });
+        function startEditEvent(ev) {
+            const targetDateId = normalizeGridDateId(ev.dateId || ev.date, selectedDateId);
+            editingItem = { kind: 'event', id: ev.id, originalDateId: targetDateId };
+            modalModeSwitch.classList.add('hidden');
+            setModalMode('event');
+            newEventInput.value = ev.title || '';
+            newEventTime.value = ev.time || '';
+            selectedEventColor = ev.color || 'auto';
+            populateModalDateOptions(false, targetDateId);
+            renderModalColorPicker();
+            modalSubmitBtn.textContent = 'Save';
+            modalCancelEditBtn.classList.remove('hidden');
+            showModalSheet();
+            setTimeout(() => newEventInput.focus(), 60);
+        }
+
+        function startEditTask(task) {
+            const taskDateId = normalizeGridDateId(task.dateId || task.dueDate, '');
+            editingItem = { kind: 'task', id: task.id, originalDateId: taskDateId };
+            modalDateHeading.textContent = taskDateId
+                ? formatCalendarHeading(calendarDays.find((d) => d.id === taskDateId) || getDefaultDateObj())
+                : 'Edit Task';
+            if (activeTab === 'tasks') {
+                modalEventsList.innerHTML = '';
+            } else {
+                renderModalEvents(taskDateId || selectedDateId);
+            }
+            modalModeSwitch.classList.add('hidden');
+            setModalMode('task');
+            newEventInput.value = task.title || '';
+            newEventTime.value = '';
+            selectedTaskPriority = task.priority || 'medium';
+            populateModalDateOptions(true, taskDateId);
+            renderModalColorPicker();
+            modalSubmitBtn.textContent = 'Save';
+            modalCancelEditBtn.classList.remove('hidden');
+            showModalSheet();
+            setTimeout(() => newEventInput.focus(), 60);
         }
 
         function closeEventModal() {
+            resetModalForm(activeTab === 'tasks' ? '' : selectedDateId);
             eventModalSheet.classList.add('translate-y-full');
             setTimeout(() => {
                 eventModal.classList.add('hidden');
@@ -956,19 +1078,25 @@
             list.forEach((ev) => {
                 const style = getEventStyle(ev);
                 const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl transition-colors ${style.card}`;
-                const timeBadge = ev.time ? `<span class="text-xs opacity-75 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
+                row.className = `flex items-center justify-between gap-2 border px-3.5 py-2.5 rounded-xl transition-colors ${style.card}`;
+                const timeBadge = ev.time ? `<span class="text-xs opacity-80 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
                 row.innerHTML = `
                     <div class="flex items-center gap-2.5 min-w-0">
                         <span class="w-2 h-2 rounded-full ${style.dot} shrink-0"></span>
                         <span class="text-sm font-medium truncate ${style.title}">${escapeHtml(ev.title)}</span>
                         ${timeBadge}
                     </div>
-                    <button type="button" class="delete-ev-btn text-xs text-gray-400 hover:text-red-400 px-1.5 py-0.5 shrink-0">
-                        Remove
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" class="edit-ev-btn text-xs text-white/80 hover:text-white px-1.5 py-0.5">
+                            Edit
+                        </button>
+                        <button type="button" class="delete-ev-btn text-xs text-white/60 hover:text-red-300 px-1.5 py-0.5">
+                            Remove
+                        </button>
+                    </div>
                 `;
 
+                row.querySelector('.edit-ev-btn').addEventListener('click', () => startEditEvent(ev));
                 row.querySelector('.delete-ev-btn').addEventListener('click', () => deleteEventItem(dateId, ev.id));
                 modalEventsList.appendChild(row);
             });
@@ -976,7 +1104,7 @@
             dayTasks.forEach((task) => {
                 const style = getTaskStyle(task);
                 const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl transition-colors ${style.card}`;
+                row.className = `flex items-center justify-between gap-2 border px-3.5 py-2.5 rounded-xl transition-colors ${style.card}`;
                 const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
                 const titleClass = style.title;
                 row.innerHTML = `
@@ -988,15 +1116,90 @@
                         </span>
                         <span class="text-sm font-medium truncate ${titleClass}">${escapeHtml(task.title)}</span>
                     </button>
-                    <button type="button" class="delete-modal-task text-xs text-gray-400 hover:text-red-400 px-1.5 py-0.5 shrink-0">
-                        Remove
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" class="edit-modal-task text-xs text-white/80 hover:text-white px-1.5 py-0.5">
+                            Edit
+                        </button>
+                        <button type="button" class="delete-modal-task text-xs text-white/60 hover:text-red-300 px-1.5 py-0.5">
+                            Remove
+                        </button>
+                    </div>
                 `;
 
                 row.querySelector('.toggle-modal-task').addEventListener('click', () => toggleTaskItem(task));
+                row.querySelector('.edit-modal-task').addEventListener('click', () => startEditTask(task));
                 row.querySelector('.delete-modal-task').addEventListener('click', () => deleteTaskItem(task.id));
                 modalEventsList.appendChild(row);
             });
+        }
+
+        async function updateEventItem(id, originalDateId, patch) {
+            const targetDateId = normalizeGridDateId(patch.dateId, originalDateId || selectedDateId);
+            const resolvedColor = (!patch.color || patch.color === 'auto') ? inferEventColor(patch.title) : patch.color;
+            if (backendAvailable) {
+                try {
+                    const res = await fetch(apiUrl(`/api/events/${encodeURIComponent(id)}`), {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            dateId: targetDateId,
+                            title: patch.title,
+                            time: patch.time,
+                            color: patch.color,
+                        }),
+                    });
+                    if (res.ok) {
+                        await fetchServerState();
+                        return;
+                    }
+                } catch {}
+            }
+            const sourceList = eventsStore[originalDateId] || [];
+            const idx = sourceList.findIndex((e) => e.id === id);
+            const existing = idx !== -1 ? sourceList.splice(idx, 1)[0] : { id };
+            if (!eventsStore[targetDateId]) eventsStore[targetDateId] = [];
+            eventsStore[targetDateId].push({
+                ...existing,
+                dateId: targetDateId,
+                title: patch.title,
+                time: patch.time,
+                color: resolvedColor,
+            });
+            saveLocalFallback();
+            renderCalendar();
+            renderModalEvents(targetDateId);
+        }
+
+        async function updateTaskItem(id, patch) {
+            const targetDateId = patch.dueDate ? normalizeGridDateId(patch.dueDate, '') : '';
+            if (backendAvailable) {
+                try {
+                    const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(id)}`), {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            title: patch.title,
+                            dueDate: targetDateId,
+                            priority: patch.priority,
+                        }),
+                    });
+                    if (res.ok) {
+                        await fetchServerState();
+                        return;
+                    }
+                } catch {}
+            }
+            tasksList = tasksList.map((t) => (
+                t.id === id
+                    ? { ...t, title: patch.title, dateId: targetDateId, dueDate: targetDateId, priority: patch.priority }
+                    : t
+            ));
+            saveLocalFallback();
+            renderTasks();
+            renderCalendar();
+            if (!eventModal.classList.contains('hidden')) {
+                renderModalEvents(selectedDateId);
+            }
         }
 
         async function createEventItem(dateId, title, time, color = 'auto') {
@@ -1219,23 +1422,75 @@
             if (e.target === eventModal) closeEventModal();
         });
 
+        modalCancelEditBtn.addEventListener('click', () => {
+            resetModalForm(activeTab === 'tasks' ? '' : selectedDateId);
+        });
+
         addEventForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const val = newEventInput.value.trim();
             const timeVal = newEventTime.value.trim();
+            const chosenDateId = modalDateSelect.value;
             if (!val) return;
 
-            newEventInput.value = '';
-            newEventTime.value = '';
+            if (editingItem) {
+                const editTarget = { ...editingItem };
+                if (editTarget.kind === 'event') {
+                    const nextDateId = normalizeGridDateId(chosenDateId, editTarget.originalDateId || selectedDateId);
+                    await updateEventItem(editTarget.id, editTarget.originalDateId, {
+                        dateId: nextDateId,
+                        title: val,
+                        time: timeVal,
+                        color: selectedEventColor,
+                    });
+                    selectDate(nextDateId, true);
+                    modalDateHeading.textContent = formatCalendarHeading(calendarDays.find((d) => d.id === nextDateId) || getDefaultDateObj());
+                    renderModalEvents(nextDateId);
+                    resetModalForm(nextDateId);
+                    showToast('Schedule updated');
+                } else {
+                    await updateTaskItem(editTarget.id, {
+                        title: val,
+                        dueDate: chosenDateId,
+                        priority: selectedTaskPriority,
+                    });
+                    if (activeTab === 'tasks') {
+                        closeEventModal();
+                    } else {
+                        const viewDate = chosenDateId || selectedDateId;
+                        if (chosenDateId) {
+                            selectDate(chosenDateId, true);
+                            modalDateHeading.textContent = formatCalendarHeading(calendarDays.find((d) => d.id === chosenDateId) || getDefaultDateObj());
+                        }
+                        renderModalEvents(viewDate);
+                        resetModalForm(viewDate);
+                    }
+                    showToast('Task updated');
+                }
+                return;
+            }
+
             if (activeTab === 'tasks') {
-                await createTaskItem(val, '', selectedTaskPriority);
+                await createTaskItem(val, chosenDateId, selectedTaskPriority);
                 closeEventModal();
                 showToast('Task added');
             } else if (modalMode === 'task') {
-                await createTaskItem(val, selectedDateId, selectedTaskPriority);
+                const targetTaskDate = chosenDateId || '';
+                if (targetTaskDate) {
+                    selectDate(targetTaskDate, true);
+                    modalDateHeading.textContent = formatCalendarHeading(calendarDays.find((d) => d.id === targetTaskDate) || getDefaultDateObj());
+                }
+                await createTaskItem(val, targetTaskDate, selectedTaskPriority);
+                renderModalEvents(targetTaskDate || selectedDateId);
+                resetModalForm(targetTaskDate || selectedDateId);
                 showToast('Task added');
             } else {
-                await createEventItem(selectedDateId, val, timeVal, selectedEventColor);
+                const targetEventDate = normalizeGridDateId(chosenDateId, selectedDateId);
+                selectDate(targetEventDate, true);
+                modalDateHeading.textContent = formatCalendarHeading(calendarDays.find((d) => d.id === targetEventDate) || getDefaultDateObj());
+                await createEventItem(targetEventDate, val, timeVal, selectedEventColor);
+                renderModalEvents(targetEventDate);
+                resetModalForm(targetEventDate);
                 renderModalColorPicker();
                 showToast('Schedule added');
             }

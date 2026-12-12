@@ -85,14 +85,14 @@ function broadcastUpdate(reason) {
 }
 
 /**
- * Normalizes flexible date strings ("2026-12-10", "dec-10", "Dec 10", "10")
- * into { dateId, isoDate }.
+ * Normalizes flexible date strings ("2026-11-29", "Nov 29", "2026-12-12", "Jan 1", "jan-1")
+ * across the full 35-cell grid (Nov 29–30, Dec 1–31, Jan 1–2) into { dateId, isoDate }.
  */
 function normalizeDateInput(input) {
     if (!input || typeof input !== 'string') {
         return null;
     }
-    const raw = input.trim().toLowerCase();
+    const raw = input.trim().toLowerCase().replace(/\s+/g, ' ');
     if (!raw) return null;
 
     if (VALID_GRID_IDS.has(raw)) {
@@ -106,40 +106,46 @@ function normalizeDateInput(input) {
         };
     }
 
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:t.*)?$/.exec(raw);
     if (isoMatch) {
-        const [, yearStr, monthStr, dayStr] = isoMatch;
-        const year = Number(yearStr);
-        const month = Number(monthStr);
-        const day = Number(dayStr);
-        let dateId = raw;
-        if (year === 2026 && month === 11 && (day === 29 || day === 30)) {
-            dateId = `nov-${day}`;
-        } else if (year === 2026 && month === 12 && day >= 1 && day <= 31) {
-            dateId = `dec-${day}`;
-        } else if (year === 2027 && month === 1 && (day === 1 || day === 2)) {
-            dateId = `jan-${day}`;
+        const month = Number(isoMatch[2]);
+        const day = Number(isoMatch[3]);
+        if (month === 11 && (day === 29 || day === 30)) {
+            return normalizeDateInput(`nov-${day}`);
         }
-        return { dateId, isoDate: raw };
+        if (month === 12 && day >= 1 && day <= 31) {
+            return normalizeDateInput(`dec-${day}`);
+        }
+        if (month === 1 && (day === 1 || day === 2)) {
+            return normalizeDateInput(`jan-${day}`);
+        }
+        const dateOnly = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+        return { dateId: dateOnly, isoDate: dateOnly };
     }
 
-    const monthDayMatch = /^(nov|november|dec|december|jan|january)?\s*[-/]?\s*(\d{1,2})$/.exec(raw);
-    if (monthDayMatch) {
-        const monWord = monthDayMatch[1] || 'dec';
-        const day = Number(monthDayMatch[2]);
+    const cleaned = raw
+        .replace(/,/g, ' ')
+        .replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, '$1')
+        .replace(/\b202[67]\b/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const monthFirst = /^(nov|november|dec|december|jan|january)?\s*[-/]?\s*(\d{1,2})$/.exec(cleaned);
+    const dayFirst = /^(\d{1,2})\s*[-/]?\s*(nov|november|dec|december|jan|january)$/.exec(cleaned);
+    const monWord = (monthFirst && monthFirst[1]) || (dayFirst && dayFirst[2]) || 'dec';
+    const dayNum = monthFirst ? Number(monthFirst[2]) : dayFirst ? Number(dayFirst[1]) : NaN;
+    if (!Number.isNaN(dayNum) && dayNum >= 1 && dayNum <= 31) {
         const mon = monWord.startsWith('nov') ? 'nov' : monWord.startsWith('jan') ? 'jan' : 'dec';
-        const candidateId = `${mon}-${day}`;
+        const candidateId = `${mon}-${dayNum}`;
         if (VALID_GRID_IDS.has(candidateId)) {
             return normalizeDateInput(candidateId);
         }
-        if (day >= 1 && day <= 31) {
-            const year = mon === 'jan' ? 2027 : 2026;
-            const monthNum = mon === 'nov' ? '11' : mon === 'jan' ? '01' : '12';
-            return {
-                dateId: candidateId,
-                isoDate: `${year}-${monthNum}-${String(day).padStart(2, '0')}`,
-            };
-        }
+        const year = mon === 'jan' ? 2027 : 2026;
+        const monthNum = mon === 'nov' ? '11' : mon === 'jan' ? '01' : '12';
+        return {
+            dateId: candidateId,
+            isoDate: `${year}-${monthNum}-${String(dayNum).padStart(2, '0')}`,
+        };
     }
 
     return { dateId: raw, isoDate: raw };
@@ -394,8 +400,11 @@ const COLOR_GUIDE =
 const PRIORITY_GUIDE =
     'Task priority (defaults to "auto" based on work urgency): high (red) = urgent/blocker/release/client delivery/bug, medium (yellow) = planning/review/docs/mentoring, low (blue) = optional/admin/minor.';
 
+const DATE_RANGE_GUIDE =
+    'All 35 visible grid dates are supported & editable: Nov 29-30 ("nov-29", "2026-11-29", "Nov 30"), Dec 1-31 ("dec-1".."dec-31", "2026-12-01".."2026-12-31"), and Jan 1-2 ("jan-1", "2027-01-01", "Jan 2").';
+
 const MCP_INSTRUCTIONS =
-    `December Calendar MCP: Use color="auto" (or omit) on schedule_event/update_event and priority="auto" (or omit) on create_task so items are automatically color-coded by work type. ${COLOR_GUIDE} ${PRIORITY_GUIDE} Use recolor_events to re-apply work category colors to existing events.`;
+    `December Calendar MCP: ${DATE_RANGE_GUIDE} Use color="auto" (or omit) on schedule_event/update_event and priority="auto" (or omit) on create_task so items are automatically color-coded by work type. ${COLOR_GUIDE} ${PRIORITY_GUIDE} Use recolor_events to re-apply work category colors to existing events.`;
 
 /**
  * MCP Tool definitions shared across tools/list and tools/call.
@@ -403,23 +412,23 @@ const MCP_INSTRUCTIONS =
 const MCP_TOOLS = [
     {
         name: 'list_events',
-        description: 'List scheduled calendar events. Optionally filter by date (e.g. "2026-12-12" or "dec-12").',
+        description: `List scheduled calendar events. Optionally filter by date. ${DATE_RANGE_GUIDE}`,
         inputSchema: {
             type: 'object',
             properties: {
-                date: { type: 'string', description: 'Optional date filter like "2026-12-15" or "dec-15".' },
+                date: { type: 'string', description: 'Optional date filter e.g. "2026-11-29", "nov-29", "2026-12-15", "jan-1".' },
             },
             additionalProperties: false,
         },
     },
     {
         name: 'schedule_event',
-        description: `Schedule a new event on the calendar. ${COLOR_GUIDE}`,
+        description: `Schedule a new event on any visible calendar date (including Nov 29-30, Dec 1-31, Jan 1-2). ${COLOR_GUIDE}`,
         inputSchema: {
             type: 'object',
             required: ['date', 'title'],
             properties: {
-                date: { type: 'string', description: 'Date to schedule on, e.g. "2026-12-15", "dec-15", or "15".' },
+                date: { type: 'string', description: 'Date e.g. "nov-29", "Nov 30", "2026-12-15", "jan-1", "2027-01-02".' },
                 title: { type: 'string', description: 'Event title shown on the calendar.' },
                 time: { type: 'string', description: 'Optional time string, e.g. "7:30 PM".' },
                 color: { type: 'string', enum: ['auto', 'blue', 'green', 'teal', 'yellow', 'red', 'purple', 'pink'], description: COLOR_GUIDE },
