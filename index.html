@@ -69,16 +69,6 @@
 
             <!-- Top Right Action Icons -->
             <div class="flex items-center gap-5">
-                <!-- Fullscreen Toggle Icon -->
-                <button id="fullscreen-btn" aria-label="Toggle Full Screen" title="Full Screen" class="p-1 rounded-full hover:bg-white/10 active:bg-white/20 transition-colors text-[#D8D8D8]">
-                    <svg id="fullscreen-icon-enter" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
-                    </svg>
-                    <svg id="fullscreen-icon-exit" class="w-[19px] h-[19px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
-                    </svg>
-                </button>
-
                 <!-- Grid / View Switcher Icon (3x2 rounded square grid matching original) -->
                 <button id="view-toggle-btn" aria-label="Switch Calendar View" class="p-1 rounded-full hover:bg-white/10 active:bg-white/20 transition-colors text-[#F2F2F2]">
                     <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -147,10 +137,10 @@
             </div>
 
             <div class="bg-[#111111] border border-white/10 rounded-2xl p-4 space-y-2">
-                <div class="text-sm font-semibold text-white">Hide Browser Bar Permanently</div>
-                <p class="text-xs text-gray-400">Open browser menu (&vellip; / Share) &rarr; <span class="text-gray-200 font-medium">Add to Home Screen / Install app</span> to launch full screen with no browser header.</p>
-                <button id="connect-fullscreen-btn" type="button" class="w-full mt-1 bg-[#1B2338] hover:bg-[#232e4a] text-[#8AA8FF] text-xs font-medium py-2.5 rounded-xl border border-accentBlue/30">
-                    Enter Full Screen Now
+                <div class="text-sm font-semibold text-white">Full Screen</div>
+                <p class="text-xs text-gray-400">Open browser menu (&vellip; / Share) &rarr; <span class="text-gray-200 font-medium">Add to Home Screen / Install app</span> to always launch without the browser bar, or toggle manually below.</p>
+                <button id="connect-fullscreen-btn" type="button" class="w-full mt-1 bg-[#1B2338] hover:bg-[#232e4a] text-[#8AA8FF] text-xs font-medium py-2.5 rounded-xl border border-accentBlue/30 transition-colors">
+                    Enter Full Screen
                 </button>
             </div>
         </section>
@@ -202,8 +192,8 @@
                 </svg>
             </button>
 
-            <!-- 5. More / ChatGPT Connect Settings -->
-            <button data-tab="more" class="nav-tab p-2.5 rounded-xl text-[#505050] hover:text-gray-300 transition-colors" aria-label="More">
+            <!-- 5. Settings & ChatGPT Connect -->
+            <button data-tab="more" class="nav-tab p-2.5 rounded-xl text-[#505050] hover:text-gray-300 transition-colors" aria-label="Settings">
                 <svg class="w-[27px] h-[27px]" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="6" cy="12" r="1.75"/>
                     <circle cx="12" cy="12" r="1.75"/>
@@ -345,106 +335,106 @@
                 || calendarDays[0];
         }
 
-        // Vibrant Google Calendar-style solid pill palettes:
-        // Bright solid hues with white text for upcoming/undone; darkened same-hue for past/completed
+        // Minimal AMOLED dark-mode palettes:
+        // Soft tinted minimal accents for upcoming/undone; deeper dimmed same-hue for past/completed
         const EVENT_STYLES = {
             blue: {
-                pill: 'bg-[#3B66E8] text-white',
-                darkPill: 'bg-[#192A5E] text-white/55',
-                card: 'bg-[#1D3270] border-[#5C84FA]/50',
-                darkCard: 'bg-[#0E1736] border-[#2D4385]/40',
-                dot: 'bg-[#5C84FA]',
-                darkDot: 'bg-[#3A5299]',
-                title: 'text-white',
-                darkTitle: 'text-white/55',
-                swatch: 'bg-[#3B66E8]',
+                pill: 'bg-[#131C30] text-[#84A4EC]',
+                darkPill: 'bg-[#0A0F1A] text-[#45567D]',
+                card: 'bg-[#101726] border-[#6E89C8]/25',
+                darkCard: 'bg-[#0A0D14] border-white/5',
+                dot: 'bg-[#6E89C8]',
+                darkDot: 'bg-[#3B4B70]',
+                title: 'text-[#E5EBFA]',
+                darkTitle: 'text-[#607094]',
+                swatch: 'bg-[#5B7BE0]',
                 label: 'Blue',
             },
             green: {
-                pill: 'bg-[#0B8043] text-white',
-                darkPill: 'bg-[#074223] text-white/55',
-                card: 'bg-[#0B4728] border-[#28B474]/50',
-                darkCard: 'bg-[#072616] border-[#1A5E3B]/40',
-                dot: 'bg-[#28B474]',
-                darkDot: 'bg-[#1D6B44]',
-                title: 'text-white',
-                darkTitle: 'text-white/55',
-                swatch: 'bg-[#0B8043]',
+                pill: 'bg-[#0E2119] text-[#66C29B]',
+                darkPill: 'bg-[#08120E] text-[#356651]',
+                card: 'bg-[#0C1B15] border-[#66C29B]/25',
+                darkCard: 'bg-[#080F0C] border-white/5',
+                dot: 'bg-[#57B88F]',
+                darkDot: 'bg-[#2D5E49]',
+                title: 'text-[#E3F2EB]',
+                darkTitle: 'text-[#577A6B]',
+                swatch: 'bg-[#4BA881]',
                 label: 'Green',
             },
             yellow: {
-                pill: 'bg-[#E59216] text-white',
-                darkPill: 'bg-[#6E470B] text-white/55',
-                card: 'bg-[#5E3B08] border-[#F6BF26]/50',
-                darkCard: 'bg-[#332005] border-[#785318]/40',
-                dot: 'bg-[#F6BF26]',
-                darkDot: 'bg-[#8C6520]',
-                title: 'text-white',
-                darkTitle: 'text-white/55',
-                swatch: 'bg-[#E59216]',
+                pill: 'bg-[#211A0D] text-[#D9B664]',
+                darkPill: 'bg-[#120E07] text-[#705D33]',
+                card: 'bg-[#1A150B] border-[#D9B664]/25',
+                darkCard: 'bg-[#0F0C07] border-white/5',
+                dot: 'bg-[#CFA952]',
+                darkDot: 'bg-[#6B572B]',
+                title: 'text-[#F2ECE0]',
+                darkTitle: 'text-[#7D6E4E]',
+                swatch: 'bg-[#C7A14A]',
                 label: 'Yellow',
             },
             red: {
-                pill: 'bg-[#DC362E] text-white',
-                darkPill: 'bg-[#691915] text-white/55',
-                card: 'bg-[#611814] border-[#F26B64]/50',
-                darkCard: 'bg-[#360E0C] border-[#782924]/40',
-                dot: 'bg-[#F26B64]',
-                darkDot: 'bg-[#8C3732]',
-                title: 'text-white',
-                darkTitle: 'text-white/55',
-                swatch: 'bg-[#DC362E]',
+                pill: 'bg-[#241317] text-[#DF8692]',
+                darkPill: 'bg-[#120A0C] text-[#73454C]',
+                card: 'bg-[#1C1013] border-[#DF8692]/25',
+                darkCard: 'bg-[#0F0A0B] border-white/5',
+                dot: 'bg-[#D67683]',
+                darkDot: 'bg-[#6B3B42]',
+                title: 'text-[#F5E8EA]',
+                darkTitle: 'text-[#7D565C]',
+                swatch: 'bg-[#CC6876]',
                 label: 'Red',
             },
             purple: {
-                pill: 'bg-[#8E24AA] text-white',
-                darkPill: 'bg-[#451154] text-white/55',
-                card: 'bg-[#461254] border-[#C066DB]/50',
-                darkCard: 'bg-[#26092E] border-[#5E2070]/40',
-                dot: 'bg-[#C066DB]',
-                darkDot: 'bg-[#733185]',
-                title: 'text-white',
-                darkTitle: 'text-white/55',
-                swatch: 'bg-[#8E24AA]',
+                pill: 'bg-[#1D152B] text-[#B199EB]',
+                darkPill: 'bg-[#0F0B17] text-[#5D507D]',
+                card: 'bg-[#171122] border-[#B199EB]/25',
+                darkCard: 'bg-[#0D0A14] border-white/5',
+                dot: 'bg-[#A38AE0]',
+                darkDot: 'bg-[#524670]',
+                title: 'text-[#ECE8F7]',
+                darkTitle: 'text-[#6E638A]',
+                swatch: 'bg-[#9379D4]',
                 label: 'Purple',
             },
         };
 
         const TASK_STYLES = {
             high: {
-                pill: 'bg-[#DC362E] text-white border-l-2 border-white/85',
-                darkPill: 'bg-[#691915] text-white/55 border-l-2 border-white/30 line-through',
-                card: 'bg-[#611814] border-[#F26B64]/50',
-                darkCard: 'bg-[#360E0C] border-[#782924]/40',
-                boxBorder: 'border-white/85',
-                boxFill: 'bg-[#942923] border-white/40 text-white/85',
-                title: 'text-white',
-                darkTitle: 'line-through text-white/55',
-                dot: 'bg-[#DC362E]',
+                pill: 'bg-[#241317] text-[#DF8692] border-l-[1.5px] border-[#D67683]/80',
+                darkPill: 'bg-[#120A0C] text-[#70444A] border-l-[1.5px] border-[#70444A]/45 line-through',
+                card: 'bg-[#1C1013] border-[#DF8692]/25',
+                darkCard: 'bg-[#0F0A0B] border-white/5',
+                boxBorder: 'border-[#D67683]/80',
+                boxFill: 'bg-[#522D34] border-[#522D34] text-white/75',
+                title: 'text-[#EFE8EA]',
+                darkTitle: 'line-through text-[#755358]',
+                dot: 'bg-[#D67683]',
                 label: 'High',
             },
             medium: {
-                pill: 'bg-[#E59216] text-white border-l-2 border-white/85',
-                darkPill: 'bg-[#6E470B] text-white/55 border-l-2 border-white/30 line-through',
-                card: 'bg-[#5E3B08] border-[#F6BF26]/50',
-                darkCard: 'bg-[#332005] border-[#785318]/40',
-                boxBorder: 'border-white/85',
-                boxFill: 'bg-[#8F5F14] border-white/40 text-white/85',
-                title: 'text-white',
-                darkTitle: 'line-through text-white/55',
-                dot: 'bg-[#E59216]',
+                pill: 'bg-[#211A0D] text-[#D9B664] border-l-[1.5px] border-[#CFA952]/80',
+                darkPill: 'bg-[#120E07] text-[#6E5C34] border-l-[1.5px] border-[#6E5C34]/45 line-through',
+                card: 'bg-[#1A150B] border-[#D9B664]/25',
+                darkCard: 'bg-[#0F0C07] border-white/5',
+                boxBorder: 'border-[#CFA952]/80',
+                boxFill: 'bg-[#524324] border-[#524324] text-white/75',
+                title: 'text-[#EFECE4]',
+                darkTitle: 'line-through text-[#7A6B4A]',
+                dot: 'bg-[#CFA952]',
                 label: 'Med',
             },
             low: {
-                pill: 'bg-[#3B66E8] text-white border-l-2 border-white/85',
-                darkPill: 'bg-[#192A5E] text-white/55 border-l-2 border-white/30 line-through',
-                card: 'bg-[#1D3270] border-[#5C84FA]/50',
-                darkCard: 'bg-[#0E1736] border-[#2D4385]/40',
-                boxBorder: 'border-white/85',
-                boxFill: 'bg-[#294494] border-white/40 text-white/85',
-                title: 'text-white',
-                darkTitle: 'line-through text-white/55',
-                dot: 'bg-[#3B66E8]',
+                pill: 'bg-[#131C30] text-[#84A4EC] border-l-[1.5px] border-[#6E89C8]/80',
+                darkPill: 'bg-[#0A0F1A] text-[#45567D] border-l-[1.5px] border-[#45567D]/45 line-through',
+                card: 'bg-[#101726] border-[#6E89C8]/25',
+                darkCard: 'bg-[#0A0D14] border-white/5',
+                boxBorder: 'border-[#6E89C8]/80',
+                boxFill: 'bg-[#2B3B5E] border-[#2B3B5E] text-white/75',
+                title: 'text-[#E5EBFA]',
+                darkTitle: 'line-through text-[#5A6A8C]',
+                dot: 'bg-[#6E89C8]',
                 label: 'Low',
             },
         };
@@ -459,7 +449,6 @@
         let eventsStore = {};
         let tasksList = [];
         let backendAvailable = true;
-        let userExitedFullscreen = false;
 
         // DOM References
         const currentMonthTitle = document.getElementById('current-month-title');
@@ -481,9 +470,7 @@
         const newEventInput = document.getElementById('new-event-input');
         const newEventTime = document.getElementById('new-event-time');
         const toastMsg = document.getElementById('toast-msg');
-        const fullscreenBtn = document.getElementById('fullscreen-btn');
-        const fullscreenIconEnter = document.getElementById('fullscreen-icon-enter');
-        const fullscreenIconExit = document.getElementById('fullscreen-icon-exit');
+        const connectFullscreenBtn = document.getElementById('connect-fullscreen-btn');
 
         /**
          * Groups flat API event objects by dateId for quick cell lookup.
@@ -725,11 +712,11 @@
                         const pill = document.createElement('div');
                         if (entry.kind === 'event') {
                             const style = getEventStyle(entry.data);
-                            pill.className = `h-[15px] w-full text-left px-1 rounded-[3px] text-[9.5px] font-medium leading-[15px] tracking-tight truncate ${style.pill}`;
+                            pill.className = `h-[15px] w-full text-left px-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
                             pill.textContent = entry.data.title;
                         } else {
                             const style = getTaskStyle(entry.data);
-                            pill.className = `h-[15px] w-full text-left pl-1 pr-1 rounded-[3px] text-[9.5px] font-medium leading-[15px] tracking-tight truncate ${style.pill}`;
+                            pill.className = `h-[15px] w-full text-left pl-1 pr-1 rounded-[3px] text-[9.5px] font-normal leading-[15px] tracking-tight truncate ${style.pill}`;
                             pill.textContent = entry.data.title;
                         }
                         stack.appendChild(pill);
@@ -884,7 +871,7 @@
             } else if (tab === 'tasks') {
                 currentMonthTitle.textContent = 'Tasks';
             } else if (tab === 'more') {
-                currentMonthTitle.textContent = 'Connect';
+                currentMonthTitle.textContent = 'Settings';
             }
         }
 
@@ -1128,38 +1115,36 @@
 
         async function toggleFullscreen() {
             if (getFullscreenElement()) {
-                userExitedFullscreen = true;
                 try {
                     if (document.exitFullscreen) await document.exitFullscreen();
                     else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
                 } catch {}
             } else {
-                userExitedFullscreen = false;
                 await enterFullscreen();
             }
+            updateFullscreenControl();
         }
 
-        function updateFullscreenIcons() {
-            const active = Boolean(getFullscreenElement()) || isStandalonePwa();
-            fullscreenIconEnter.classList.toggle('hidden', active);
-            fullscreenIconExit.classList.toggle('hidden', !active);
-        }
-
-        document.addEventListener('fullscreenchange', updateFullscreenIcons);
-        document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
-        fullscreenBtn.addEventListener('click', toggleFullscreen);
-        document.getElementById('connect-fullscreen-btn').addEventListener('click', enterFullscreen);
-
-        // Automatically enter fullscreen on first tap when opened in a mobile browser tab
-        let autoFsAttempted = false;
-        document.addEventListener('pointerdown', (e) => {
-            if (autoFsAttempted || userExitedFullscreen || isStandalonePwa() || getFullscreenElement()) return;
-            if (e.target.closest('#fullscreen-btn')) return;
-            autoFsAttempted = true;
-            if (window.innerWidth < 768) {
-                enterFullscreen();
+        function updateFullscreenControl() {
+            if (!connectFullscreenBtn) return;
+            if (getFullscreenElement()) {
+                connectFullscreenBtn.textContent = 'Exit Full Screen';
+            } else if (isStandalonePwa()) {
+                connectFullscreenBtn.textContent = 'Full Screen Active (App Mode)';
+            } else {
+                connectFullscreenBtn.textContent = 'Enter Full Screen';
             }
-        }, { passive: true });
+        }
+
+        document.addEventListener('fullscreenchange', updateFullscreenControl);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenControl);
+        connectFullscreenBtn.addEventListener('click', () => {
+            if (isStandalonePwa() && !getFullscreenElement()) {
+                showToast('Already full screen');
+                return;
+            }
+            toggleFullscreen();
+        });
 
         // Populate ChatGPT connection URLs
         function populateConnectUrls() {
@@ -1266,7 +1251,7 @@
 
         // Initialize UI & sync with backend
         populateConnectUrls();
-        updateFullscreenIcons();
+        updateFullscreenControl();
         selectDate(selectedDateId, false);
         renderCalendar();
         renderTasks();
