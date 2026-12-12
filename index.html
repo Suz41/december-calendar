@@ -329,20 +329,108 @@
 
         const TODAY_ID = 'dec-10';
 
-        // TickTick Dark Mode Color Palettes
+        // TickTick Dark Mode Color Palettes:
+        // Bright for upcoming/undone items; darkened same-hue for past/completed items
         const EVENT_STYLES = {
-            blue:   { pill: 'bg-[#111B35] text-[#859CD4]', card: 'bg-[#121D38] border-[#4773FA]/25', dot: 'bg-[#4773FA]', swatch: 'bg-[#4773FA]', label: 'Blue' },
-            green:  { pill: 'bg-[#0F241E] text-[#5FC49D]', card: 'bg-[#102620] border-[#34B887]/25', dot: 'bg-[#34B887]', swatch: 'bg-[#34B887]', label: 'Green' },
-            yellow: { pill: 'bg-[#29200F] text-[#E6B34C]', card: 'bg-[#241C0D] border-[#E5A024]/25', dot: 'bg-[#E5A024]', swatch: 'bg-[#E5A024]', label: 'Yellow' },
-            red:    { pill: 'bg-[#2B1418] text-[#F07575]', card: 'bg-[#241216] border-[#E54D4D]/25', dot: 'bg-[#E54D4D]', swatch: 'bg-[#E54D4D]', label: 'Red' },
-            purple: { pill: 'bg-[#211533] text-[#AF88F7]', card: 'bg-[#1C122B] border-[#9666F2]/25', dot: 'bg-[#9666F2]', swatch: 'bg-[#9666F2]', label: 'Purple' },
+            blue: {
+                pill: 'bg-[#172B59] text-[#9BB8FF]',
+                darkPill: 'bg-[#0C1426] text-[#4C6091]',
+                card: 'bg-[#142347] border-[#5E8BFF]/40',
+                darkCard: 'bg-[#0C1324] border-[#334673]/30',
+                dot: 'bg-[#6091FF]',
+                darkDot: 'bg-[#3B5185]',
+                title: 'text-gray-100',
+                darkTitle: 'text-[#7384AB]',
+                swatch: 'bg-[#4773FA]',
+                label: 'Blue',
+            },
+            green: {
+                pill: 'bg-[#113529] text-[#6EE7B7]',
+                darkPill: 'bg-[#091A14] text-[#3B7862]',
+                card: 'bg-[#102B22] border-[#34D399]/40',
+                darkCard: 'bg-[#091813] border-[#265444]/30',
+                dot: 'bg-[#34D399]',
+                darkDot: 'bg-[#2C634F]',
+                title: 'text-gray-100',
+                darkTitle: 'text-[#5A8575]',
+                swatch: 'bg-[#34B887]',
+                label: 'Green',
+            },
+            yellow: {
+                pill: 'bg-[#38290C] text-[#FCD34D]',
+                darkPill: 'bg-[#1A1307] text-[#8A7036]',
+                card: 'bg-[#2C200B] border-[#FBBF24]/40',
+                darkCard: 'bg-[#181207] border-[#5E4B20]/30',
+                dot: 'bg-[#FBBF24]',
+                darkDot: 'bg-[#735C28]',
+                title: 'text-gray-100',
+                darkTitle: 'text-[#8F7A4D]',
+                swatch: 'bg-[#E5A024]',
+                label: 'Yellow',
+            },
+            red: {
+                pill: 'bg-[#3D151D] text-[#FDA4AF]',
+                darkPill: 'bg-[#1D0B0F] text-[#8F4D57]',
+                card: 'bg-[#301218] border-[#FB7185]/40',
+                darkCard: 'bg-[#1A0B0E] border-[#612C35]/30',
+                dot: 'bg-[#FB7185]',
+                darkDot: 'bg-[#753942]',
+                title: 'text-gray-100',
+                darkTitle: 'text-[#94616A]',
+                swatch: 'bg-[#E54D4D]',
+                label: 'Red',
+            },
+            purple: {
+                pill: 'bg-[#2D194D] text-[#C4B5FD]',
+                darkPill: 'bg-[#160D26] text-[#6D5A94]',
+                card: 'bg-[#23143D] border-[#A78BFA]/40',
+                darkCard: 'bg-[#140C22] border-[#4A3B69]/30',
+                dot: 'bg-[#A78BFA]',
+                darkDot: 'bg-[#5A4880]',
+                title: 'text-gray-100',
+                darkTitle: 'text-[#7C6E9C]',
+                swatch: 'bg-[#9666F2]',
+                label: 'Purple',
+            },
         };
 
         const TASK_STYLES = {
-            high:      { pill: 'bg-[#2B1418] text-[#F27474] border-l-2 border-[#E54D4D]', card: 'bg-[#221216] border-[#E54D4D]/30', boxBorder: 'border-[#E54D4D]', boxFill: 'bg-[#E54D4D] border-[#E54D4D] text-white', dot: 'bg-[#E54D4D]', label: 'High' },
-            medium:    { pill: 'bg-[#29200F] text-[#EAB34B] border-l-2 border-[#E5A024]', card: 'bg-[#211A0D] border-[#E5A024]/30', boxBorder: 'border-[#E5A024]', boxFill: 'bg-[#E5A024] border-[#E5A024] text-black', dot: 'bg-[#E5A024]', label: 'Med' },
-            low:       { pill: 'bg-[#101E38] text-[#6D9BFF] border-l-2 border-[#4773FA]', card: 'bg-[#111C33] border-[#4773FA]/30', boxBorder: 'border-[#4773FA]', boxFill: 'bg-[#4773FA] border-[#4773FA] text-white', dot: 'bg-[#4773FA]', label: 'Low' },
-            completed: { pill: 'bg-[#161616] text-[#555555] border-l-2 border-[#444444] line-through', card: 'bg-[#121212] border-white/10', boxBorder: 'border-[#505050]', boxFill: 'bg-[#3A3A3A] border-[#3A3A3A] text-white', dot: 'bg-[#555555]', label: 'Done' },
+            high: {
+                pill: 'bg-[#3D151D] text-[#FDA4AF] border-l-2 border-[#FB7185]',
+                darkPill: 'bg-[#1D0B0F] text-[#8A4D56] border-l-2 border-[#6E363F] line-through',
+                card: 'bg-[#301218] border-[#FB7185]/40',
+                darkCard: 'bg-[#1A0B0E] border-[#592931]/30',
+                boxBorder: 'border-[#FB7185]',
+                boxFill: 'bg-[#6E363F] border-[#6E363F] text-white/80',
+                title: 'text-[#F1F1F1]',
+                darkTitle: 'line-through text-[#8A5A62]',
+                dot: 'bg-[#FB7185]',
+                label: 'High',
+            },
+            medium: {
+                pill: 'bg-[#38290C] text-[#FCD34D] border-l-2 border-[#FBBF24]',
+                darkPill: 'bg-[#1A1307] text-[#8A7036] border-l-2 border-[#6B5524] line-through',
+                card: 'bg-[#2C200B] border-[#FBBF24]/40',
+                darkCard: 'bg-[#181207] border-[#57451D]/30',
+                boxBorder: 'border-[#FBBF24]',
+                boxFill: 'bg-[#6B5524] border-[#6B5524] text-white/80',
+                title: 'text-[#F1F1F1]',
+                darkTitle: 'line-through text-[#8C774B]',
+                dot: 'bg-[#FBBF24]',
+                label: 'Med',
+            },
+            low: {
+                pill: 'bg-[#172B59] text-[#9BB8FF] border-l-2 border-[#60A5FA]',
+                darkPill: 'bg-[#0C1426] text-[#4C6091] border-l-2 border-[#394C78] line-through',
+                card: 'bg-[#142347] border-[#60A5FA]/40',
+                darkCard: 'bg-[#0C1324] border-[#30426B]/30',
+                boxBorder: 'border-[#60A5FA]',
+                boxFill: 'bg-[#394C78] border-[#394C78] text-white/80',
+                title: 'text-[#F1F1F1]',
+                darkTitle: 'line-through text-[#6376A3]',
+                dot: 'bg-[#60A5FA]',
+                label: 'Low',
+            },
         };
 
         // State
@@ -463,20 +551,75 @@
             return 'blue';
         }
 
+        function parseEventClockEndMinutes(timeStr) {
+            const raw = (timeStr || '').trim();
+            if (!raw || /all\s*day/i.test(raw)) return null;
+            const parts = raw.split(/\s*[-–to]+\s*/i);
+            const target = parts[1] || parts[0];
+            const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(target.trim());
+            if (!m) return null;
+            let hh = Number(m[1]);
+            const mm = Number(m[2] || 0);
+            const ap = (m[3] || '').toLowerCase();
+            if (mm > 59 || hh > 23) return null;
+            if (ap === 'pm' && hh < 12) hh += 12;
+            if (ap === 'am' && hh === 12) hh = 0;
+            const mins = hh * 60 + mm;
+            return parts[1] ? mins : Math.min(1439, mins + 60);
+        }
+
+        function resolveEventIso(ev) {
+            if (ev.date && /^\d{4}-\d{2}-\d{2}$/.test(ev.date)) return ev.date;
+            const id = (ev.dateId || '').toLowerCase();
+            if (id === 'nov-29' || id === 'nov-30') return `2026-11-${id.split('-')[1]}`;
+            if (id.startsWith('dec-')) return `2026-12-${id.split('-')[1].padStart(2, '0')}`;
+            if (id.startsWith('jan-')) return `2027-01-${id.split('-')[1].padStart(2, '0')}`;
+            return '';
+        }
+
+        function isEventPast(ev) {
+            if (ev.completed === true || ev.status === 'cancelled') return true;
+            const evIso = resolveEventIso(ev);
+            if (!evIso) return false;
+            const now = new Date();
+            const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            if (evIso < todayIso) return true;
+            if (evIso > todayIso) return false;
+            const endMins = parseEventClockEndMinutes(ev.time);
+            if (endMins === null) return false;
+            return (now.getHours() * 60 + now.getMinutes()) > endMins;
+        }
+
         function getEventStyle(evOrColor) {
             if (evOrColor && typeof evOrColor === 'object') {
                 const raw = (evOrColor.color || '').toLowerCase();
                 const resolved = (!raw || raw === 'auto')
                     ? inferEventColor(evOrColor.title, evOrColor.notes)
                     : raw;
-                return EVENT_STYLES[resolved] || EVENT_STYLES.blue;
+                const base = EVENT_STYLES[resolved] || EVENT_STYLES.blue;
+                const dim = isEventPast(evOrColor);
+                return {
+                    ...base,
+                    pill: dim ? base.darkPill : base.pill,
+                    card: dim ? base.darkCard : base.card,
+                    dot: dim ? base.darkDot : base.dot,
+                    title: dim ? base.darkTitle : base.title,
+                    isDim: dim,
+                };
             }
             return EVENT_STYLES[evOrColor] || EVENT_STYLES.blue;
         }
 
         function getTaskStyle(task) {
-            if (task.completed) return TASK_STYLES.completed;
-            return TASK_STYLES[task.priority] || TASK_STYLES.medium;
+            const base = TASK_STYLES[task.priority] || TASK_STYLES.medium;
+            const done = Boolean(task.completed);
+            return {
+                ...base,
+                pill: done ? base.darkPill : base.pill,
+                card: done ? base.darkCard : base.card,
+                title: done ? base.darkTitle : base.title,
+                isDone: done,
+            };
         }
 
         function getTasksForDate(dateId) {
@@ -593,7 +736,7 @@
                 const row = document.createElement('div');
                 row.className = `flex items-center justify-between border px-3.5 py-3 rounded-2xl transition-colors ${style.card}`;
                 const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
-                const titleClass = task.completed ? 'line-through text-[#636363]' : 'text-[#F1F1F1]';
+                const titleClass = style.title;
                 const dueLabel = task.dueDate
                     ? `<span class="text-[11px] text-[#8E96AB] ml-2 shrink-0">${escapeHtml(task.dueDate)}</span>`
                     : '';
@@ -758,12 +901,12 @@
             list.forEach((ev) => {
                 const style = getEventStyle(ev);
                 const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
-                const timeBadge = ev.time ? `<span class="text-xs text-gray-300/80 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
+                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl transition-colors ${style.card}`;
+                const timeBadge = ev.time ? `<span class="text-xs opacity-75 ml-2 shrink-0">${escapeHtml(ev.time)}</span>` : '';
                 row.innerHTML = `
                     <div class="flex items-center gap-2.5 min-w-0">
                         <span class="w-2 h-2 rounded-full ${style.dot} shrink-0"></span>
-                        <span class="text-sm text-gray-100 font-medium truncate">${escapeHtml(ev.title)}</span>
+                        <span class="text-sm font-medium truncate ${style.title}">${escapeHtml(ev.title)}</span>
                         ${timeBadge}
                     </div>
                     <button type="button" class="delete-ev-btn text-xs text-gray-400 hover:text-red-400 px-1.5 py-0.5 shrink-0">
@@ -778,9 +921,9 @@
             dayTasks.forEach((task) => {
                 const style = getTaskStyle(task);
                 const row = document.createElement('div');
-                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl ${style.card}`;
+                row.className = `flex items-center justify-between border px-3.5 py-2.5 rounded-xl transition-colors ${style.card}`;
                 const checkboxClass = task.completed ? style.boxFill : `${style.boxBorder} text-transparent`;
-                const titleClass = task.completed ? 'line-through text-gray-500' : 'text-gray-100';
+                const titleClass = style.title;
                 row.innerHTML = `
                     <button type="button" class="toggle-modal-task flex items-center gap-2.5 flex-1 text-left min-w-0">
                         <span class="w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${checkboxClass}">
@@ -867,24 +1010,25 @@
         }
 
         async function toggleTaskItem(task) {
+            const nextCompleted = !task.completed;
+            task.completed = nextCompleted;
+            saveLocalFallback();
+            renderTasks();
+            renderCalendar();
+            if (!eventModal.classList.contains('hidden')) renderModalEvents(selectedDateId);
+
             if (backendAvailable) {
                 try {
                     const res = await fetch(apiUrl(`/api/tasks/${encodeURIComponent(task.id)}`), {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ completed: !task.completed }),
+                        body: JSON.stringify({ completed: nextCompleted }),
                     });
                     if (res.ok) {
                         await fetchServerState();
-                        return;
                     }
                 } catch {}
             }
-            task.completed = !task.completed;
-            saveLocalFallback();
-            renderTasks();
-            renderCalendar();
-            if (!eventModal.classList.contains('hidden')) renderModalEvents(selectedDateId);
         }
 
         async function deleteTaskItem(id) {
